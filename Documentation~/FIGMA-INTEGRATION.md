@@ -21,7 +21,7 @@ in a throwaway project, step by step: [FIGMA-REAL-IMPORT.md](FIGMA-REAL-IMPORT.m
 
 | Item | Version |
 |---|---|
-| Unity | 6000.3 or later (the package's `unity` field; CI runs 6000.3.9f1) |
+| Unity | 6000.6 or later (the package's `unity` field; CI runs 6000.6.7f1) |
 | `com.unity.ui.figma` (UI Toolkit Connector for Figma design) | `0.3.0-exp.1`, the tested version. It is experimental. |
 | `com.unity.pipeline` | `0.9.1-exp.1`, installed by the connector |
 | Figma | the Community plug-in **Unity UI Toolkit Connector**; a free, Dev or Full seat |
@@ -225,7 +225,7 @@ folder, for either source.
 > **Designer rule: bind Figma variables on components, not on plain frames.** On Unity 6000.3,
 > UI Toolkit cannot clone a UXML whose inline `style="..."` contains `var(...)`: `CloneTree`
 > throws a `NullReferenceException` in `StyleVariableResolver.ResolveVariable` when the view is
-> created (verified on 6000.3.9f1; Unity's documentation lists variables as unsupported in
+> created (verified on 6000.3.9f1, not re-verified on 6000.6; Unity's documentation lists variables as unsupported in
 > inline styles). Connector `0.3.0-exp.1` writes a bound property of a non-component layer as
 > inline `var(--token)`. Put variable-bound styling on Figma **components**: the component's
 > values land in class rules in its `.uss`, where `var()` works. Instances carry an inline delta
@@ -242,26 +242,28 @@ folder, for either source.
 > padding. The screen root itself is a plain frame, so its background stays a literal (or comes
 > from the game's theme).
 
-What survives an import with connector `0.3.0-exp.1` on Unity 6000.3. Sources: the connector's
-own documentation and source (audit §2), and its troubleshooting page.
+What survives an import with connector `0.3.0-exp.1` on Unity 6000.6, the package minimum. Sources:
+the connector's own documentation and source (audit §2), and its troubleshooting page. The rows were
+verified on 6000.3.9f1; the two rows that change on 6000.6 (drop shadow on vectors, background blur)
+follow the connector's own version gates and were not re-verified with a real import on 6000.6.
 
-| Figma feature | On Unity 6000.3 | Notes |
+| Figma feature | On Unity 6000.6 | Notes |
 |---|---|---|
 | Frames | supported | one `<Screen>.uxml` + `.uss` per pushed frame |
 | Auto layout (direction, padding, alignment, hug/fill) | supported | becomes flexbox |
 | Auto layout gap | **dropped** | USS `gap` needs Unity 6000.7.0a4. Set margins in a game-owned sheet. |
 | Negative auto layout spacing | **dropped** | USS has no negative `gap`. Use absolute positioning or negative margins. |
 | Frames without auto layout, `ABSOLUTE` children | supported | `position: absolute; left; top` (`FIG032` counts them) |
-| Grid layout | **degraded** | needs Unity 6000.7.0b3; on 6000.3 cells keep fixed sizes and positions |
+| Grid layout | **degraded** | needs Unity 6000.7.0b3; on 6000.6 cells keep fixed sizes and positions |
 | Solid fills, strokes, corner radius, opacity | supported | inline style, or a class on component instances |
-| Gradients | **degraded** | USS gradients need Unity 6000.7.0b5; on 6000.3 they import as images |
+| Gradients | **degraded** | USS gradients need Unity 6000.7.0b5; on 6000.6 they import as images |
 | Image fills | supported as PNG | plain textures, not sprites; Fill = `scale-and-crop`, Fit = `scale-to-fit`, Tile = repeat |
 | Vectors and icons | supported as PNG | rasterised by the plug-in; no vector graphics, no per-instance colour overrides |
 | Drop shadow on text | supported | `text-shadow` |
 | Drop shadow on frames and shapes | **dropped** | USS has no `box-shadow` |
 | Layer blur | supported | `filter: blur()` |
-| Drop shadow on vectors | **dropped** | `filter: drop-shadow()` needs Unity 6000.6 |
-| Background blur | **dropped** | `backdrop-filter` needs Unity 6000.6.0a6 |
+| Drop shadow on vectors | supported | `filter: drop-shadow()`, on from Unity 6000.6 (dropped before; not re-verified on 6000.6) |
+| Background blur | supported | `backdrop-filter`, on from Unity 6000.6.0a6, screen-space panels only (dropped before; not re-verified on 6000.6) |
 | Blend modes | **dropped** | USS has none; flatten the layer in Figma |
 | Text, fonts | supported | through the mapping asset's font map, then by file name; a missing font falls back to the default (`cuvara.import.fact.MissingFonts` in a saved headless result) |
 | Components | supported | a template `.uxml`/`.uss` per used component; instances carry a class plus an inline delta |
@@ -271,7 +273,7 @@ own documentation and source (audit §2), and its troubleshooting page.
 | Component properties: instance swap | **dropped** | not passed to mapping rows |
 | Variables: COLOR, FLOAT | supported | `tokens.uss` and one `<mode>.uss` per mode; bound properties become `var(--token)` |
 | Variables bound on a component | supported | `var(--token)` in the component's class rules |
-| Variables bound on a plain frame or layer (not a component) | **breaks the screen** | written as inline `var(--token)`, which UI Toolkit 6000.3 cannot clone (`NullReferenceException` in `StyleVariableResolver.ResolveVariable`); the inline-var validator rule (`FIG023`) reports it |
+| Variables bound on a plain frame or layer (not a component) | **breaks the screen** | written as inline `var(--token)`, which UI Toolkit 6000.3 cannot clone (`NullReferenceException` in `StyleVariableResolver.ResolveVariable`; not re-verified on 6000.6); the inline-var validator rule (`FIG023`) reports it |
 | Variables: STRING, BOOLEAN | **dropped** | never written to a token sheet |
 | Multiple variable modes | supported | needs a paid Figma plan (Free has one mode per collection) |
 | Unbound properties | literal | hard-coded values; the theme cannot reach them (`FIG020`) |
@@ -292,8 +294,8 @@ own documentation and source (audit §2), and its troubleshooting page.
   values that were bound to Figma variables (`var(--token)`); unbound values stay literals. The
   validator reports inline-style and unbound-literal counts.
 - **No `var()` in inline styles.** A variable bound on a plain layer becomes inline
-  `var(--token)`, and UI Toolkit 6000.3 throws while cloning that UXML. Bind variables on
-  components only (see the designer rule above).
+  `var(--token)`, and UI Toolkit 6000.3 throws while cloning that UXML (not re-verified on
+  6000.6). Bind variables on components only (see the designer rule above).
 - **Moving an import folder breaks image URLs.** The connector writes absolute
   `project://database/Assets/...?guid=...` image URLs. After you move `Assets/Figma/<file>/`, each
   one still names the old path, and the validator, which checks the path only, reports every one
@@ -302,11 +304,12 @@ own documentation and source (audit §2), and its troubleshooting page.
   file again after a move so the connector rewrites the URLs.
 - **Images are PNG.** The plugin rasterises vectors and image fills; they import as plain
   textures, not sprites and not vector graphics.
-- **Features of later Unity versions.** `gap` (6000.7.0a4), grid layouts (6000.7.0b3), USS
-  gradients (6000.7.0b5), `backdrop-filter` (6000.6.0a6) and `filter: drop-shadow()` (6000.6)
-  are not imported on 6000.3. Grids keep fixed cell sizes and positions, and gradients import as
-  images. `filter: blur()` (layer blur) works on 6000.3. Full list: Supported and unsupported
-  Figma features, above.
+- **Features of later Unity versions.** `gap` (6000.7.0a4), grid layouts (6000.7.0b3) and USS
+  gradients (6000.7.0b5) are not imported on 6000.6. Grids keep fixed cell sizes and positions,
+  and gradients import as images. `backdrop-filter` (6000.6.0a6) and `filter: drop-shadow()`
+  (6000.6) are on from 6000.6 by the connector's own gates (not re-verified with a real import on
+  6000.6); they were not imported on 6000.3. `filter: blur()` (layer blur) works. Full list:
+  Supported and unsupported Figma features, above.
 - **Experimental connector.** `0.x` releases may change the manifest or the mapping asset. The
   diagnostics window shows when the installed version is not the tested one; the preset and the
   validator report renamed fields as errors instead of failing.

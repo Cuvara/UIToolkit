@@ -128,8 +128,8 @@ matching test removal is a finding.
 
 ## 6. Known gaps
 
-- Theme runtime tests and `FigmaIsolationTests` are compiled against the Unity 6000.3.9f1
-  assemblies locally, but only CI executes them.
+- Theme runtime tests and `FigmaIsolationTests` were compiled against the Unity 6000.3.9f1
+  assemblies locally (not yet against 6000.6.7f1), but only CI executes them; CI runs 6000.6.7f1.
 - XML error line numbers come from the runtime's `XmlReader`. CI runs them under Unity's Mono, the
   local harness under CoreCLR; a difference there shows up as a line-number failure in
   `FigmaImportValidatorQaTests.MalformedUxml_*`.
