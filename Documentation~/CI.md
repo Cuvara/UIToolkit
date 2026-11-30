@@ -12,7 +12,7 @@ the cost of the severing was real and this is the return on it.
 
 ## What runs
 
-All jobs are in `.github/workflows/ci.yml`. The Unity jobs run on 6000.3.9f1.
+All jobs are in `.github/workflows/ci.yml`. The Unity jobs run on 6000.6.7f1.
 
 | Job | What it proves | Gates? |
 |---|---|---|

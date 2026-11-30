@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
+Port to Unity 6000.6.
+
+### Changed
+
+- **CI: `game-ci/unity-test-runner` v4.3.2** (pinned by SHA). Unity 6.6+ editors need 1 GiB of shared memory, and v4.3.2 runs the container with `--shm-size=1025m`; on v4.3.1 every Unity job aborted at startup with "Insufficient shared memory", reported as a license activation error.
+- **Unity 6000.6 minimum.** `package.json` `unity` is `6000.6`; CI runs 6000.6.7f1.
+- **UniTask `2.5.11` and VContainer `1.18.0`**, the client's pins (VContainer 1.18.0 is the
+  oldest tag that uses `GetEntityId`).
+- **Entities 6.6.** The optional ECS adapter (`Runtime/Ecs/`) and the EcsHud sample target
+  `com.unity.entities` `6.6.0`.
+- Docs name 6000.6 / 6000.6.7f1 as the current requirement and CI version. The Figma feature
+  tables follow the connector's own version gates: `filter: drop-shadow()` and `backdrop-filter`
+  are on from 6000.6 (not re-verified with a real import on 6000.6).
+
 ## [0.9.0] - 2026-11-09
 
 Common parts of penpot-uitoolkit-bridge move into this package (phases A and A2 of

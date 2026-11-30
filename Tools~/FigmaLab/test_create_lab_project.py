@@ -34,13 +34,13 @@ class LabProjectTests(unittest.TestCase):
             return json.load(handle)
 
     def test_manifest_references_the_checkout_the_connector_and_the_ci_setup(self):
-        lab.create(self.target, CHECKOUT, "6000.3.9f1", True, False)
+        lab.create(self.target, CHECKOUT, "6000.6.7f1", True, False)
         manifest = self.manifest()
         deps = manifest["dependencies"]
 
         self.assertEqual(deps["com.cuvara.uitoolkit"], "file:" + os.path.abspath(CHECKOUT).replace("\\", "/"))
         self.assertEqual(deps["com.unity.ui.figma"], "0.3.0-exp.1")
-        self.assertEqual(deps["com.unity.entities"], "1.4.8")
+        self.assertEqual(deps["com.unity.entities"], "6.6.0")
         with open(os.path.join(CHECKOUT, "package.json"), encoding="utf-8") as handle:
             declared = json.load(handle)["dependencies"]
         self.assertEqual(deps["com.cysharp.unitask"], declared["com.cysharp.unitask"])
@@ -50,7 +50,7 @@ class LabProjectTests(unittest.TestCase):
         self.assertEqual(manifest["testables"], ["com.cuvara.uitoolkit"])
 
         with open(os.path.join(self.target, "ProjectSettings", "ProjectVersion.txt"), encoding="utf-8") as handle:
-            self.assertEqual(handle.read(), "m_EditorVersion: 6000.3.9f1\n")
+            self.assertEqual(handle.read(), "m_EditorVersion: 6000.6.7f1\n")
         self.assertTrue(os.path.isfile(os.path.join(self.target, "Assets", "Editor", "CuvaraFigmaLab", "CuvaraFigmaLabSetup.cs")))
         self.assertTrue(os.path.isdir(os.path.join(self.target, "Assets", "Figma")))
 
@@ -62,7 +62,7 @@ class LabProjectTests(unittest.TestCase):
         self.assertIn('"url": "https://package.openupm.com"', ci)
 
     def test_no_entities_leaves_entities_out(self):
-        lab.create(self.target, CHECKOUT, "6000.3.9f1", False, False)
+        lab.create(self.target, CHECKOUT, "6000.6.7f1", False, False)
         self.assertNotIn("com.unity.entities", self.manifest()["dependencies"])
 
     def test_refuses_a_non_empty_folder_without_force_and_keeps_foreign_files_with_it(self):
@@ -71,20 +71,20 @@ class LabProjectTests(unittest.TestCase):
         with open(foreign, "w") as handle:
             handle.write("mine")
         with self.assertRaises(lab.LabError):
-            lab.create(self.target, CHECKOUT, "6000.3.9f1", True, False)
-        lab.create(self.target, CHECKOUT, "6000.3.9f1", True, True)
+            lab.create(self.target, CHECKOUT, "6000.6.7f1", True, False)
+        lab.create(self.target, CHECKOUT, "6000.6.7f1", True, True)
         with open(foreign) as handle:
             self.assertEqual(handle.read(), "mine")
 
     def test_refuses_a_folder_inside_the_checkout_and_a_foreign_package(self):
         with self.assertRaises(lab.LabError):
-            lab.create(os.path.join(CHECKOUT, "Lab"), CHECKOUT, "6000.3.9f1", True, False)
+            lab.create(os.path.join(CHECKOUT, "Lab"), CHECKOUT, "6000.6.7f1", True, False)
         other = os.path.join(self.temp, "other")
         os.makedirs(other)
         with open(os.path.join(other, "package.json"), "w") as handle:
             json.dump({"name": "com.example.other"}, handle)
         with self.assertRaises(lab.LabError):
-            lab.create(self.target, other, "6000.3.9f1", True, False)
+            lab.create(self.target, other, "6000.6.7f1", True, False)
         self.assertFalse(os.path.exists(os.path.join(CHECKOUT, "Lab")))
 
 

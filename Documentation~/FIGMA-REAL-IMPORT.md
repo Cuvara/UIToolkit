@@ -7,7 +7,7 @@ the connector. It has four parts:
 - **Compatibility**: every connector name this package depends on, with the source line it was
   checked against.
 - **Import result diagnostics**: how a headless import's notes reach the diagnostics window.
-- **Unsupported constructs**: what the connector drops or degrades on Unity 6000.3, and which
+- **Unsupported constructs**: what the connector drops or degrades on Unity 6000.6, and which
   diagnostic shows it.
 - **Lab procedure**: a throwaway project, the import steps, and an evidence checklist.
 
@@ -139,18 +139,20 @@ connector window's **Last import** section is the record.
 
 ## Unsupported constructs
 
-What the connector drops or degrades on Unity **6000.3**, from its troubleshooting page
+What the connector drops or degrades on Unity **6000.6** (the package minimum), from its troubleshooting page
 (`Documentation~/troubleshooting.md`, "Imported design looks different from Figma"), its report
 texts (`Editor/Localization/FigmaStrings.Report.cs`) and the converter
 (`Editor/Mapping/FigmaImportReport.cs:40-66`). The connector's own `versionDefines` turn the Unity
-6000.6/6000.7 features on (`Editor/Unity.UIToolkit.Figma.Editor.asmdef:17-38`); on 6000.3 none are on.
+6000.6/6000.7 features on (`Editor/Unity.UIToolkit.Figma.Editor.asmdef:17-38`); on 6000.6 the 6000.6 ones
+(`backdrop-filter`, `filter: drop-shadow()`) are on and the 6000.7 ones are not. The rows were checked
+on 6000.3.9f1, where none are on; the 6000.6 rows were not re-verified with a real import.
 
-| Figma construct | On Unity 6000.3 | Surfaced by |
+| Figma construct | On Unity 6000.6 | Surfaced by |
 |---|---|---|
 | Auto layout spacing (`gap`) | Dropped; children touch (needs 6000.7.0a4) | `fact.DroppedGap` |
 | Negative auto layout spacing | Dropped; layers do not overlap | `fact.NegativeGap` (only where `gap` is supported) |
 | Drop shadow on a frame or shape | Skipped (USS has no `box-shadow`); text shadows import | `fact.DroppedShadows` |
-| Background blur | Dropped (needs 6000.6.0a6); screen-space panels only when supported | `fact.DroppedBackgroundBlur` |
+| Background blur | Imported from 6000.6.0a6 on screen-space panels only; dropped before 6000.6 (not re-verified on 6000.6) | `fact.DroppedBackgroundBlur` where dropped |
 | Gradient fills | Imported as images (fixed resolution, no token updates) or no fill | `fact.RenderedGradients` (message), `fact.DroppedGradients` |
 | Grid layout | Fixed cell size and position (USS grid needs 6000.7) | `fact.GridAsFixedPositions` |
 | Blend modes (layer, fill, stroke) | Not imported; drawn as Normal | `fact.BlendModes` |
@@ -188,7 +190,7 @@ Verified by reading (2026-10-30):
 - `Editor/FigmaCore/` (including `FigmaImportResultReader`) has no Unity reference and compiles into
   `Tools~/UxmlCodegenCli`.
 - With the connector present, the gated Editor sources and tests compile against the Unity
-  6000.3.9f1 assemblies (harness build, 0 errors, 0 warnings).
+  6000.3.9f1 assemblies (harness build, 0 errors, 0 warnings; not yet re-verified against 6000.6.7f1).
 
 ## Lab procedure
 
@@ -201,16 +203,16 @@ python3 <checkout>/Tools~/FigmaLab/create-lab-project.py C:/tmp/uitk-figma-lab -
 ```
 
 It writes `Packages/manifest.json` with `com.cuvara.uitoolkit` as `file:<checkout>`, `com.unity.ui.figma`
-`0.3.0-exp.1`, the CI test job's `com.unity.test-framework` `1.6.0`, `com.unity.inputsystem` `1.18.0`
-and `com.unity.entities` `1.4.8` (`--no-entities` leaves it out), `com.cysharp.unitask` and
+`0.3.0-exp.1`, the CI test job's `com.unity.test-framework` `1.8.0`, `com.unity.inputsystem` `1.20.1`
+and `com.unity.entities` `6.6.0` (`--no-entities` leaves it out), `com.cysharp.unitask` and
 `jp.hadashikick.vcontainer` at the versions the package declares, and the OpenUPM scoped registry.
-It also writes `ProjectSettings/ProjectVersion.txt` (`--unity`, default `6000.3.9f1`), a minimal
+It also writes `ProjectSettings/ProjectVersion.txt` (`--unity`, default `6000.6.7f1`), a minimal
 `ProjectSettings.asset` with the new Input System, and `Assets/Editor/CuvaraFigmaLab/CuvaraFigmaLabSetup.cs`.
 It refuses a non-empty folder unless `--force`, and deletes nothing.
 
 ### 2. Open it and connect Figma
 
-1. Open the folder with Unity **6000.3.x** (Unity Hub > Add > Add project from disk). Wait for the
+1. Open the folder with Unity **6000.6.x** (Unity Hub > Add > Add project from disk). Wait for the
    package resolve and the first compile. The Console must show no compile error.
 2. The lab script logs once per session. If Pipeline's settings file already holds
    `m_AllowBrowserClients`, it sets it to `true`. Otherwise it prints the manual step: **Edit >
@@ -254,7 +256,7 @@ The Release Lead fills this in for the record. "Source" names where the evidence
 | # | Check | Expected | Source | Result |
 |---|---|---|---|---|
 | 1 | Hierarchy | Frame children appear in the same order and nesting | `.uxml`, UI Toolkit Debugger | |
-| 2 | Layout | Auto layout becomes flex; non-auto-layout children are absolute; spacing dropped on 6000.3 is reported | `.uss`/inline styles, `fact.DroppedGap` | |
+| 2 | Layout | Auto layout becomes flex; non-auto-layout children are absolute; spacing dropped on 6000.6 is reported | `.uss`/inline styles, `fact.DroppedGap` | |
 | 3 | Typography | Mapped fonts render; unmapped fonts fall back and are named | screenshot, `fact.MissingFonts` | |
 | 4 | Colours | Bound colours are `var(--token)`, unbound are literals and counted | `.uss`, validator token coverage | |
 | 5 | Spacing and sizes | Padding, margins and sizes match Figma within 1 px | UI Toolkit Debugger vs Figma inspect | |
