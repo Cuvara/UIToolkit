@@ -91,9 +91,9 @@ suite. That is only possible because nothing here needs a private submodule to r
 
 ## Requirements
 
-- Unity **6000.3** or later.
-- UniTask `2.5.10` and VContainer `1.16.9`, from OpenUPM (declared dependencies; see below).
-- Optional: `com.unity.entities` `1.4.8` for `Runtime/Ecs/`.
+- Unity **6000.6** or later (CI runs 6000.6.7f1).
+- UniTask `2.5.11` and VContainer `1.18.0`, from OpenUPM (declared dependencies; see below).
+- Optional: `com.unity.entities` `6.6.0` for `Runtime/Ecs/`.
 - Optional: `com.unity.ui.figma` `0.3.0-exp.1` (tested) for the Figma integration.
 
 ## Install
@@ -356,7 +356,8 @@ is the wrong answer.
 ## Known limits of UI Toolkit itself
 
 Verified against the installed 6000.3.9f1 assembly, not assumed — worth knowing before you
-plan a screen around something that does not exist:
+plan a screen around something that does not exist. The package now targets 6000.6; this list
+was not re-verified on 6000.6.7f1:
 
 - **No per-element material or shader.** `VisualElement.materialOverride` is absent. An
   effect that needs a custom material on a UI element has no UI Toolkit equivalent.

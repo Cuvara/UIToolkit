@@ -12,7 +12,7 @@ This script never starts Unity and never touches any other project. It refuses a
 folder unless --force is given, and even then only writes its own files (it deletes nothing).
 
 Usage:
-  python3 Tools~/FigmaLab/create-lab-project.py [path] [--package <checkout>] [--unity 6000.3.9f1]
+  python3 Tools~/FigmaLab/create-lab-project.py [path] [--package <checkout>] [--unity 6000.6.7f1]
                                                 [--no-entities] [--force]
 
 Then follow Documentation~/FIGMA-REAL-IMPORT.md. Python 3.8+, standard library only.
@@ -27,15 +27,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PATH = "C:/tmp/uitk-figma-lab" if os.name == "nt" else "/tmp/uitk-figma-lab"
 DEFAULT_PACKAGE = os.path.normpath(os.path.join(HERE, os.pardir, os.pardir))
-DEFAULT_UNITY = "6000.3.9f1"
+DEFAULT_UNITY = "6000.6.7f1"
 
 # Pins shared with .github/workflows/ci.yml (jobs "test" and "figma-connector"). Keep them equal.
 CONNECTOR = ("com.unity.ui.figma", "0.3.0-exp.1")
 CI_DEPENDENCIES = {
-    "com.unity.test-framework": "1.6.0",
-    "com.unity.inputsystem": "1.18.0",
+    "com.unity.test-framework": "1.8.0",
+    "com.unity.inputsystem": "1.20.1",
 }
-ENTITIES = ("com.unity.entities", "1.4.8")
+ENTITIES = ("com.unity.entities", "6.6.0")
 OPENUPM = {"name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"]}
 OPENUPM_PACKAGES = ("com.cysharp.unitask", "jp.hadashikick.vcontainer")
 

@@ -1,9 +1,9 @@
 {
   "name": "com.cuvara.uitoolkit",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "displayName": "Cuvara UI Toolkit",
   "description": "A standalone UI Toolkit screen layer: view lifecycle, layer/surface parenting into a UIDocument, list/grid/multi-template collection adapters, safe-area and panel-scale utilities, a back-navigation event source, and an optional DOTS/ECS presentation adapter. It owns its own contracts and depends on no UI framework of its own — a host binds it to whatever screen flow it already has.",
-  "unity": "6000.3",
+  "unity": "6000.6",
   "documentationUrl": "",
   "license": "MIT",
   "keywords": [
@@ -20,9 +20,9 @@
     "email": "duycuong2k3@gmail.com"
   },
   "dependencies": {
-    "com.cysharp.unitask": "2.5.10",
+    "com.cysharp.unitask": "2.5.11",
     "com.unity.modules.uielements": "1.0.0",
-    "jp.hadashikick.vcontainer": "1.16.9"
+    "jp.hadashikick.vcontainer": "1.18.0"
   },
   "x-nonDependencies": {
     "com.gdk.core": "DELIBERATELY ABSENT. This package must not reference GameFoundation. The screen-flow adapter — the IScreenViewBackend implementation, the presenter bases, the back-navigation policy — lives in com.gdk.core and references THIS package, not the other way round. If a com.gdk.core type ever appears in Runtime/, the inversion has been broken and the package stops being installable on its own.",
@@ -59,7 +59,7 @@
     "com.cuvara.uitoolkit"
   ],
   "x-optionalDependencies": {
-    "com.unity.entities": "1.4.8 — enables Runtime/Ecs, the ECS-to-ViewModel presentation adapter, via the CUVARA_UITOOLKIT_ENTITIES versionDefine. Absent, that assembly is not compiled and the rest of the package is unaffected. It is optional rather than required because a project with no DOTS simulation has nothing for the adapter to read."
+    "com.unity.entities": "6.6.0 — enables Runtime/Ecs, the ECS-to-ViewModel presentation adapter, via the CUVARA_UITOOLKIT_ENTITIES versionDefine. Absent, that assembly is not compiled and the rest of the package is unaffected. It is optional rather than required because a project with no DOTS simulation has nothing for the adapter to read."
   },
   "x-ecsConstraint": "Two separate rules govern Runtime/Ecs, and they constrain different things. ARCHITECTURE: ECS must never manipulate UI Toolkit. The path is ECS -> adapter -> ViewModel -> Presenter -> View -> UI Toolkit. Runtime/Ecs is the ADAPTER half only: it converts component data to a plain ViewModel and pushes it to an IViewModelSink the host implements. It must not reference VisualElement, must not hold a view reference and must not know a Presenter's concrete type — the assembly does not reference UIElements at all, and a test asserts that. THREADING: VisualElement is plain managed C#, not a UnityEngine.Object, so it cannot be touched from ISystem, IJobEntity, Burst or any worker thread. That is a type-system fact, not a performance guideline, and it is why the adapter is a managed SystemBase in PresentationSystemGroup with no [BurstCompile]. PERFORMANCE: the system is disabled while no sink is registered, and its query carries a change-version filter, so pushes happen on data change and never per frame."
 }

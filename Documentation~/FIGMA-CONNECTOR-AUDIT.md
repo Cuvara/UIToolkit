@@ -13,10 +13,10 @@ converter, binding system or code generator.
 | Item | Value | Status |
 |---|---|---|
 | Connector versions | `0.1.0-exp.1`, `0.2.0-exp.1`, `0.3.0-exp.1` (latest) | experimental, API may change |
-| Connector `unity` field | `6000.3` | client is on 6000.3.9f1: compatible |
+| Connector `unity` field | `6000.3` | client and package target 6000.6 (CI 6000.6.7f1): compatible by the field; the connector was verified on 6000.3.9f1, not re-verified on 6000.6 |
 | Dependencies | `com.unity.pipeline 0.9.1-exp.1`, `com.unity.nuget.newtonsoft-json 3.0.2`, `jsonserialize`, `imageconversion`, `uielements` | none conflict with this package |
 | Assembly | `Unity.UIToolkit.Figma.Editor`, Editor-only, `autoReferenced: false` | |
-| Unity-gated features | `gap` 6000.7.0a4, `backdrop-filter` 6000.6.0a6, `filter: drop-shadow()` 6000.6, grid 6000.7.0b3, gradients 6000.7.0b5 | on 6000.3: grids keep fixed cell size and position, gradients import as images; `filter: blur()` works (corrected 2026-10-30 from `FigmaToUss.cs`, which gates only `drop-shadow()`, not `blur()`) |
+| Unity-gated features | `gap` 6000.7.0a4, `backdrop-filter` 6000.6.0a6, `filter: drop-shadow()` 6000.6, grid 6000.7.0b3, gradients 6000.7.0b5 | on 6000.6 (the package minimum) the connector's own gates turn on `backdrop-filter` and `filter: drop-shadow()` (not re-verified on 6000.6); `gap`, grid and gradients stay off until 6000.7: grids keep fixed cell size and position, gradients import as images; `filter: blur()` works (corrected 2026-10-30 from `FigmaToUss.cs`, which gates only `drop-shadow()`, not `blur()`) |
 | Figma side | plugin "Unity UI Toolkit Connector" (Community), free, Dev or Full seat | Dev seat is read-only import |
 | Multiple modes per collection | Figma paid plans (incl. Education) | Free plan gets one mode only |
 
@@ -192,7 +192,7 @@ G9 **ScreenCreator source option.** The wizard can create View, Presenter and Mo
 | Pipeline port/token protocol change | the helper script is isolated in `Tools~`, never shipped to runtime |
 | Runtime path of `<ui:Instance>` children (TemplateContainer level) | must be confirmed against a real import before G4 is released; a test fixture records the expected tree |
 | 0.x minor bumps rewrite generated files | regenerate bindings after an upgrade; drift check catches stale `.g.cs` |
-| Inline `var(--token)` on non-component layers (0.3.0-exp.1 writes bound properties of plain layers inline). UI Toolkit 6000.3 cannot clone it: `NullReferenceException` in `StyleVariableResolver.ResolveVariable` (verified 2026-10-30 on 6000.3.9f1) | designer rule: bind variables on components only (values land in class rules); the inline-var validator rule (`FIG023`) fails the import folder before a screen is opened; documented in FIGMA-INTEGRATION.md and TROUBLESHOOTING-FIGMA.md |
+| Inline `var(--token)` on non-component layers (0.3.0-exp.1 writes bound properties of plain layers inline). UI Toolkit 6000.3 cannot clone it: `NullReferenceException` in `StyleVariableResolver.ResolveVariable` (verified 2026-10-30 on 6000.3.9f1; not re-verified on 6000.6) | designer rule: bind variables on components only (values land in class rules); the inline-var validator rule (`FIG023`) fails the import folder before a screen is opened; documented in FIGMA-INTEGRATION.md and TROUBLESHOOTING-FIGMA.md |
 
 ## 8. Implementation status (2026-10-30, branch `feat/uitoolkit/figma-connector`, target release 0.8.0)
 
