@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="SocialHub.uss" />
+    <ui:VisualElement name="hub-screen" class="cuvara-social-screen">
+        <ui:VisualElement name="hub-panel" class="cuvara-social-panel">
+            <ui:VisualElement class="cuvara-social-header">
+                <ui:Label text="Social friends and guilds" class="cuvara-social-title" />
+                <ui:Button name="btn-theme" text="Dark mode" class="cuvara-social-button" />
+            </ui:VisualElement>
+            <ui:VisualElement name="hub-tabs" class="cuvara-social-tabs" />
+            <ui:VisualElement name="hub-content" class="cuvara-social-content" />
+            <ui:VisualElement name="hub-dock" class="cuvara-social-dock" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

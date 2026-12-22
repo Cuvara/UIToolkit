@@ -1,0 +1,8 @@
+.cuvara-social-screen { flex-grow:1; align-items:center; justify-content:center; background-color:var(--cuvara-social-backdrop, #10131a); }
+.cuvara-social-panel { width:900px; max-width:96%; height:650px; max-height:96%; padding:14px; background-color:var(--cuvara-social-panel-bg, #1e2128); border-width:1px; border-color:var(--cuvara-social-border, #404654); }
+.cuvara-social-header,.cuvara-social-tabs { flex-direction:row; align-items:center; } .cuvara-social-header { justify-content:space-between; margin-bottom:10px; } .cuvara-social-title { font-size:22px; color:var(--cuvara-social-text, white); }
+.cuvara-social-button { margin:0; } .cuvara-social-tabs { margin-bottom:8px; } .cuvara-social-content { flex-grow:1; } .cuvara-social-panel-host { flex-grow:1; } .cuvara-social-dock { margin-top:8px; } .cuvara-social-tabs Button { margin-right:6px; }
+
+.cuvara-social-tab { flex-grow: 1; padding: 8px; border-width: 0; border-bottom-width: 3px; border-color: transparent; color: var(--cuvara-social-muted, #929aaa); background-color: transparent; }
+.cuvara-social-tab--active, .cuvara-social-tab--active:hover { border-color: var(--cuvara-social-accent, #5696ff); color: var(--cuvara-social-text, #eceff5); background-color: var(--cuvara-social-input-bg, #14161c); }
+.cuvara-social-tab:focus { border-color: var(--cuvara-social-accent, #5696ff); }
