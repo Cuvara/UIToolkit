@@ -23,13 +23,15 @@ repoUrl: 'https://github.com/Cuvara/UIToolkit'
 parentRepoUrl: null
 licenseSpdxId: MIT
 licenseName: MIT License
+aliases: []
 topics:
-  - ui
   - gui
-  - dots
+  - dots-and-ecs
+  - utilities
 hunter: <GitHub username of the submitting owner>
 gitTagPrefix: v
 gitTagIgnore: ''
+trackingMode: git
 minVersion: 0.10.0
 image: null
 readme: 'main:README.md'
@@ -41,7 +43,6 @@ Notes:
 - `createdAt` is a placeholder. Set it to the submission time in epoch milliseconds
   (for example `date +%s%3N`).
 - `hunter` is the GitHub login of the person who opens the pull request.
-- `topics` must come from the allowed OpenUPM topic list; check it at submission time and adjust.
 - `minVersion: 0.10.0` skips the older `v0.x` tags, which predate the Unity 6000.6 baseline.
 - The `description` is shortened from `package.json` to keep the file readable.
 
