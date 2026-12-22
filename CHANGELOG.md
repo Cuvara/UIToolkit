@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `LICENSE` (MIT, Copyright (c) 2026 Cuvara).
+- `Documentation~/OPENUPM.md`: OpenUPM submission file for `com.cuvara.uitoolkit` (human gate `openupm-submission`).
+- `Documentation~/SUPPORT-POLICY.md`: support window (latest minor; previous minor until the next ships), the compatibility rows copied from rpg-mmo-server `backend/docs/PACKAGE-COMPATIBILITY.md` (linked as the source), tested configurations, platforms and issue reporting. README links it.
+
+### Changed
+
+- README Install now uses the OpenUPM scoped registry, with the git URL fallback pinned to `#v0.10.0`.
+
+### Notes
+
+- No `Third Party Notices.md` is needed: the package vendors no third-party code or binaries.
+
 ## [0.10.0] - 2026-11-30
 
 Port to Unity 6000.6.
