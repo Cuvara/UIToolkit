@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="MatchmakingWidget.uss" />
+    <!-- The matchmaking dock widget: one bar for the queue, one sample-only row for the fake server outcome. -->
+    <ui:VisualElement name="mm-root" class="cuvara-social-mm">
+        <ui:VisualElement class="cuvara-social-mm-bar">
+            <ui:Label text="Matchmaking" class="cuvara-social-mm-title" />
+            <ui:DropdownField name="mm-mode" class="cuvara-social-mm-dropdown cuvara-social-mm-mode" />
+            <ui:VisualElement class="cuvara-social-mm-status-group">
+                <ui:Label name="mm-status" text="Not in queue" class="cuvara-social-mm-status" />
+                <ui:Label name="mm-timer" text="00:00" class="cuvara-social-mm-timer" />
+                <ui:Label name="mm-timeout" text="times out at 00:30" class="cuvara-social-mm-timeout" />
+            </ui:VisualElement>
+            <ui:Button name="mm-primary" text="Queue" class="cuvara-social-mm-button cuvara-social-mm-button--primary" />
+            <ui:Button name="mm-cancel" text="Cancel" class="cuvara-social-mm-button" />
+        </ui:VisualElement>
+        <ui:VisualElement name="mm-sample-row" class="cuvara-social-mm-sample">
+            <ui:Label text="Sample only: fake server outcome" class="cuvara-social-mm-sample-label" />
+            <ui:DropdownField name="mm-scenario" class="cuvara-social-mm-dropdown cuvara-social-mm-scenario" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
