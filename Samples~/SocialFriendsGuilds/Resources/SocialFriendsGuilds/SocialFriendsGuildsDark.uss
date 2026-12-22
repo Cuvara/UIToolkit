@@ -1,0 +1,30 @@
+:root {
+    --cuvara-color-scrim: rgba(0, 0, 0, 0.6);
+    --cuvara-color-on-primary: rgba(12, 16, 24, 1);
+    --cuvara-color-surface-raised: rgba(52, 57, 70, 0.96);
+    --cuvara-color-surface:rgba(30,33,40,1);
+    --cuvara-color-on-surface:rgba(236,239,245,1);
+    --cuvara-color-primary:rgba(86,150,255,1);
+    --cuvara-social-backdrop:rgba(14,16,21,1);
+    --cuvara-social-panel-bg:rgba(30,33,40,1);
+    --cuvara-social-border:rgba(64,70,84,1);
+    --cuvara-social-text:rgba(236,239,245,1);
+    --cuvara-social-muted:rgba(146,154,170,1);
+    --cuvara-social-accent:rgba(86,150,255,1);
+    --cuvara-social-on-accent:rgba(12,16,24,1);
+    --cuvara-social-input-bg:rgba(20,22,28,1);
+    --cuvara-social-row-bg:rgba(30,33,40,1);
+    --cuvara-social-row-alt-bg:rgba(40,44,54,1);
+    --cuvara-social-badge-bg:rgba(240,84,96,1);
+    --cuvara-social-badge-text:rgba(255,255,255,1);
+    --cuvara-social-info:rgba(120,176,255,1);
+    --cuvara-social-warn:rgba(244,184,72,1);
+    --cuvara-social-error:rgba(255,120,130,1);
+    --cuvara-social-danger:rgba(255,120,130,1);
+    --cuvara-social-role-leader:rgba(190,130,255,1);
+    --cuvara-social-role-officer:rgba(120,176,255,1);
+    --cuvara-social-role-member:rgba(146,154,170,1);
+    --cuvara-social-online:rgba(90,210,130,1);
+    --cuvara-social-offline:rgba(110,115,125,1);
+    }
+

@@ -1,0 +1,30 @@
+/*
+ * Light mode sheet for the Social Chat sample. Attached to the document root by the theme service,
+ * after the package base theme, so it overrides the --cuvara-* defaults and defines the chat tokens.
+ * The screen's own sheet only reads these; it never sets them.
+ */
+:root {
+    /* Package roles, so the built-in dialog and toasts follow the mode too. */
+    --cuvara-color-surface: rgba(255, 255, 255, 1);
+    --cuvara-color-surface-raised: rgba(238, 241, 246, 0.98);
+    --cuvara-color-on-surface: rgba(28, 32, 40, 1);
+    --cuvara-color-primary: rgba(36, 99, 214, 1);
+    --cuvara-color-on-primary: rgba(255, 255, 255, 1);
+    --cuvara-color-scrim: rgba(20, 24, 32, 0.45);
+
+    /* Chat tokens. */
+    --cuvara-chat-backdrop: rgba(214, 220, 230, 1);
+    --cuvara-chat-panel-bg: rgba(255, 255, 255, 1);
+    --cuvara-chat-border: rgba(196, 203, 215, 1);
+    --cuvara-chat-text: rgba(28, 32, 40, 1);
+    --cuvara-chat-muted: rgba(104, 112, 128, 1);
+    --cuvara-chat-accent: rgba(36, 99, 214, 1);
+    --cuvara-chat-on-accent: rgba(255, 255, 255, 1);
+    --cuvara-chat-input-bg: rgba(244, 246, 250, 1);
+    --cuvara-chat-own-bg: rgba(228, 238, 255, 1);
+    --cuvara-chat-badge-bg: rgba(214, 48, 60, 1);
+    --cuvara-chat-badge-text: rgba(255, 255, 255, 1);
+    --cuvara-chat-info: rgba(36, 99, 214, 1);
+    --cuvara-chat-warn: rgba(176, 108, 0, 1);
+    --cuvara-chat-error: rgba(200, 38, 52, 1);
+}

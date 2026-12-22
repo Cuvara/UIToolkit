@@ -1,0 +1,8 @@
+{
+  "name": "Cuvara.UIToolkit.Samples.SocialFriendsGuilds",
+  "rootNamespace": "Cuvara.UIToolkit.Samples.SocialFriendsGuilds",
+  "references": ["Cuvara.UIToolkit", "Cuvara.UIToolkit.VContainer", "UniTask", "VContainer"],
+  "includePlatforms": [], "excludePlatforms": [], "allowUnsafeCode": false,
+  "overrideReferences": false, "precompiledReferences": [], "autoReferenced": true,
+  "defineConstraints": [], "versionDefines": [], "noEngineReferences": false
+}

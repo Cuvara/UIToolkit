@@ -1,0 +1,121 @@
+/*
+ * Matchmaking dock widget. Reads the --cuvara-social-* tokens that SocialFriendsGuildsLight.uss / SocialFriendsGuildsDark.uss
+ * define on the document root. Every colour has a fallback, so the widget is readable with no mode sheet at all.
+ * No :root rule here: a :root in a widget sheet would shadow the mode sheet inside the widget.
+ */
+
+.cuvara-social-mm {
+    flex-direction: column;
+    padding: 8px 10px;
+    background-color: var(--cuvara-social-row-bg, rgba(30, 33, 40, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+    border-radius: 8px;
+}
+
+.cuvara-social-mm-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.cuvara-social-mm-title {
+    margin-right: 10px;
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+}
+
+.cuvara-social-mm-dropdown {
+    margin: 0 8px 0 0;
+}
+
+.cuvara-social-mm-dropdown .unity-base-popup-field__input {
+    background-color: var(--cuvara-social-input-bg, rgba(20, 22, 28, 1));
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+}
+
+.cuvara-social-mm-dropdown .unity-base-popup-field__text,
+.cuvara-social-mm-dropdown .unity-base-popup-field__arrow {
+    color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+    -unity-background-image-tint-color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+}
+
+.cuvara-social-mm-mode {
+    min-width: 130px;
+}
+
+.cuvara-social-mm-scenario {
+    min-width: 230px;
+}
+
+/* ---- Status ---- */
+
+.cuvara-social-mm-status-group {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 8px 0 4px;
+}
+
+.cuvara-social-mm-status {
+    margin-right: 10px;
+    color: var(--cuvara-social-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-social-mm-status--busy { color: var(--cuvara-social-info, rgba(86, 150, 255, 1)); }
+.cuvara-social-mm-status--ok { color: var(--cuvara-social-online, rgba(70, 200, 120, 1)); -unity-font-style: bold; }
+.cuvara-social-mm-status--warn { color: var(--cuvara-social-warn, rgba(235, 170, 60, 1)); }
+.cuvara-social-mm-status--error { color: var(--cuvara-social-error, rgba(235, 90, 100, 1)); }
+
+.cuvara-social-mm-timer {
+    margin-right: 8px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+}
+
+.cuvara-social-mm-timeout {
+    font-size: 11px;
+    color: var(--cuvara-social-muted, rgba(146, 154, 170, 1));
+}
+
+/* ---- Buttons ---- */
+
+.cuvara-social-mm-button {
+    margin: 0 6px 0 0;
+    min-width: 84px;
+}
+
+.cuvara-social-mm-button--primary,
+.cuvara-social-mm-button--primary:hover {
+    background-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1));
+    color: var(--cuvara-social-on-accent, rgba(12, 16, 24, 1));
+}
+
+.cuvara-social-mm-button--primary:disabled {
+    opacity: 0.5;
+}
+
+/* ---- Sample-only row ---- */
+
+.cuvara-social-mm-sample {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+}
+
+.cuvara-social-mm-sample-label {
+    margin-right: 8px;
+    font-size: 11px;
+    color: var(--cuvara-social-muted, rgba(146, 154, 170, 1));
+}
+
+/* ---- Visibility ---- */
+
+.cuvara-social-mm--hidden {
+    display: none;
+}

@@ -1,0 +1,276 @@
+/*
+ * Social Chat screen. Reads the --cuvara-chat-* tokens that SocialChatLight.uss / SocialChatDark.uss define on
+ * the document root. Every colour has a fallback, so the screen is readable with no mode sheet at all.
+ * No :root rule here: a :root in a screen sheet would shadow the mode sheet inside the screen.
+ */
+
+.cuvara-chat-screen {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--cuvara-chat-backdrop, rgba(14, 16, 21, 1));
+}
+
+.cuvara-chat-panel {
+    width: 640px;
+    max-width: 96%;
+    height: 620px;
+    max-height: 96%;
+    flex-direction: column;
+    padding: 14px;
+    background-color: var(--cuvara-chat-panel-bg, var(--cuvara-color-surface, rgba(30, 33, 40, 1)));
+    border-width: 1px;
+    border-color: var(--cuvara-chat-border, rgba(64, 70, 84, 1));
+    border-radius: 10px;
+}
+
+/* ---- Header ---- */
+
+.cuvara-chat-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.cuvara-chat-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: var(--cuvara-chat-text, rgba(236, 239, 245, 1));
+}
+
+/* ---- Buttons ---- */
+
+.cuvara-chat-button {
+    margin: 0;
+    padding: 6px 12px;
+    border-width: 1px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.cuvara-chat-button--primary,
+.cuvara-chat-button--primary:hover {
+    background-color: var(--cuvara-chat-accent, rgba(86, 150, 255, 1));
+    border-color: var(--cuvara-chat-accent, rgba(86, 150, 255, 1));
+    color: var(--cuvara-chat-on-accent, rgba(12, 16, 24, 1));
+    -unity-font-style: bold;
+}
+
+.cuvara-chat-button--ghost,
+.cuvara-chat-button--ghost:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: var(--cuvara-chat-border, rgba(64, 70, 84, 1));
+    color: var(--cuvara-chat-text, rgba(236, 239, 245, 1));
+}
+
+.cuvara-chat-button:disabled {
+    opacity: 0.45;
+}
+
+/* ---- Tabs ---- */
+
+.cuvara-chat-tabs {
+    flex-direction: row;
+    margin-bottom: 8px;
+}
+
+.cuvara-chat-tab,
+.cuvara-chat-tab:hover {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin: 0 4px 0 0;
+    padding: 8px 6px;
+    border-width: 0;
+    border-bottom-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 6px 6px 0 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.cuvara-chat-tab--active,
+.cuvara-chat-tab--active:hover {
+    border-color: var(--cuvara-chat-accent, rgba(86, 150, 255, 1));
+    background-color: var(--cuvara-chat-input-bg, rgba(20, 22, 28, 1));
+}
+
+.cuvara-chat-tab__title {
+    font-size: 15px;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-tab--active .cuvara-chat-tab__title {
+    color: var(--cuvara-chat-text, rgba(236, 239, 245, 1));
+    -unity-font-style: bold;
+}
+
+.cuvara-chat-tab__badge {
+    min-width: 18px;
+    height: 18px;
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: 9px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    background-color: var(--cuvara-chat-badge-bg, rgba(240, 84, 96, 1));
+    color: var(--cuvara-chat-badge-text, rgba(255, 255, 255, 1));
+}
+
+.cuvara-chat-tab__badge--hidden {
+    display: none;
+}
+
+/* ---- Whisper peer ---- */
+
+.cuvara-chat-peer-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.cuvara-chat-peer-row--hidden {
+    display: none;
+}
+
+.cuvara-chat-peer-label {
+    margin-right: 8px;
+    font-size: 14px;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-peer-field {
+    flex-grow: 1;
+    margin: 0;
+}
+
+/* ---- Message list ---- */
+
+.cuvara-chat-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 120px;
+    margin-bottom: 8px;
+    background-color: var(--cuvara-chat-input-bg, rgba(20, 22, 28, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-chat-border, rgba(64, 70, 84, 1));
+    border-radius: 6px;
+}
+
+.cuvara-chat-line {
+    flex-direction: column;
+    padding: 6px 10px;
+}
+
+.cuvara-chat-line--own {
+    background-color: var(--cuvara-chat-own-bg, rgba(40, 58, 92, 1));
+}
+
+.cuvara-chat-line__head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.cuvara-chat-line__sender {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--cuvara-chat-accent, rgba(86, 150, 255, 1));
+}
+
+.cuvara-chat-line__time {
+    margin-left: 8px;
+    font-size: 11px;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-line__flag {
+    margin-left: 8px;
+    padding: 0 6px;
+    font-size: 10px;
+    border-width: 1px;
+    border-radius: 8px;
+    border-color: var(--cuvara-chat-warn, rgba(244, 184, 72, 1));
+    color: var(--cuvara-chat-warn, rgba(244, 184, 72, 1));
+}
+
+.cuvara-chat-line__flag--hidden {
+    display: none;
+}
+
+.cuvara-chat-line__text {
+    white-space: normal;
+    font-size: 15px;
+    color: var(--cuvara-chat-text, rgba(236, 239, 245, 1));
+}
+
+/* ---- Feedback line ---- */
+
+.cuvara-chat-feedback {
+    min-height: 20px;
+    margin-bottom: 6px;
+    white-space: normal;
+    font-size: 13px;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-feedback--hidden {
+    display: none;
+}
+
+.cuvara-chat-feedback--info {
+    color: var(--cuvara-chat-info, rgba(120, 176, 255, 1));
+}
+
+.cuvara-chat-feedback--warn {
+    color: var(--cuvara-chat-warn, rgba(244, 184, 72, 1));
+}
+
+.cuvara-chat-feedback--error {
+    color: var(--cuvara-chat-error, rgba(255, 120, 130, 1));
+}
+
+/* ---- Input row ---- */
+
+.cuvara-chat-input-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.cuvara-chat-input {
+    flex-grow: 1;
+    margin: 0 8px 0 0;
+}
+
+.cuvara-chat-counter {
+    min-width: 56px;
+    margin-right: 8px;
+    font-size: 12px;
+    -unity-text-align: middle-right;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-counter--over {
+    color: var(--cuvara-chat-error, rgba(255, 120, 130, 1));
+    -unity-font-style: bold;
+}
+
+/* ---- Demo row ---- */
+
+.cuvara-chat-demo-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.cuvara-chat-demo-label {
+    margin-right: 8px;
+    font-size: 12px;
+    color: var(--cuvara-chat-muted, rgba(146, 154, 170, 1));
+}
+
+.cuvara-chat-demo-row .cuvara-chat-button {
+    margin-right: 6px;
+    font-size: 12px;
+}

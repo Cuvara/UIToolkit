@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="FriendsPanel.uss" />
+    <ui:VisualElement name="friends-content" class="cuvara-social-friends-root">
+
+        <ui:VisualElement class="cuvara-social-friends-add-row">
+            <ui:TextField name="friends-add-field" label="Add friend" class="cuvara-social-friends-add-field" />
+            <ui:Button name="friends-invite-btn" text="Invite" class="cuvara-social-friends-button cuvara-social-friends-button--primary" />
+        </ui:VisualElement>
+        <ui:Label class="cuvara-social-friends-hint" text="Type a user name or id, then press Invite." />
+
+        <ui:Label name="friends-empty" class="cuvara-social-friends-empty cuvara-social-friends-empty--hidden" text="No friends, invites or blocked users yet." />
+
+        <ui:ScrollView name="friends-scroll" class="cuvara-social-friends-scroll">
+            <ui:VisualElement name="friends-incoming" class="cuvara-social-friends-section">
+                <ui:Label name="friends-incoming-title" class="cuvara-social-friends-section-title" text="Incoming invites" />
+                <ui:VisualElement name="friends-incoming-rows" class="cuvara-social-friends-rows" />
+            </ui:VisualElement>
+            <ui:VisualElement name="friends-friends" class="cuvara-social-friends-section">
+                <ui:Label name="friends-friends-title" class="cuvara-social-friends-section-title" text="Friends" />
+                <ui:VisualElement name="friends-friends-rows" class="cuvara-social-friends-rows" />
+            </ui:VisualElement>
+            <ui:VisualElement name="friends-sent" class="cuvara-social-friends-section">
+                <ui:Label name="friends-sent-title" class="cuvara-social-friends-section-title" text="Sent invites" />
+                <ui:VisualElement name="friends-sent-rows" class="cuvara-social-friends-rows" />
+            </ui:VisualElement>
+            <ui:VisualElement name="friends-blocked" class="cuvara-social-friends-section">
+                <ui:Label name="friends-blocked-title" class="cuvara-social-friends-section-title" text="Blocked" />
+                <ui:VisualElement name="friends-blocked-rows" class="cuvara-social-friends-rows" />
+            </ui:VisualElement>
+        </ui:ScrollView>
+
+    </ui:VisualElement>
+</ui:UXML>

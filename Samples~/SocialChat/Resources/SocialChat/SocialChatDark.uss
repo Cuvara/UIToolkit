@@ -1,0 +1,29 @@
+/*
+ * Dark mode sheet for the Social Chat sample. Same tokens as SocialChatLight.uss, dark values.
+ * Switching modes swaps one sheet on the document root; no screen code runs.
+ */
+:root {
+    /* Package roles, so the built-in dialog and toasts follow the mode too. */
+    --cuvara-color-surface: rgba(30, 33, 40, 1);
+    --cuvara-color-surface-raised: rgba(52, 57, 70, 0.96);
+    --cuvara-color-on-surface: rgba(236, 239, 245, 1);
+    --cuvara-color-primary: rgba(86, 150, 255, 1);
+    --cuvara-color-on-primary: rgba(12, 16, 24, 1);
+    --cuvara-color-scrim: rgba(0, 0, 0, 0.6);
+
+    /* Chat tokens. */
+    --cuvara-chat-backdrop: rgba(14, 16, 21, 1);
+    --cuvara-chat-panel-bg: rgba(30, 33, 40, 1);
+    --cuvara-chat-border: rgba(64, 70, 84, 1);
+    --cuvara-chat-text: rgba(236, 239, 245, 1);
+    --cuvara-chat-muted: rgba(146, 154, 170, 1);
+    --cuvara-chat-accent: rgba(86, 150, 255, 1);
+    --cuvara-chat-on-accent: rgba(12, 16, 24, 1);
+    --cuvara-chat-input-bg: rgba(20, 22, 28, 1);
+    --cuvara-chat-own-bg: rgba(40, 58, 92, 1);
+    --cuvara-chat-badge-bg: rgba(240, 84, 96, 1);
+    --cuvara-chat-badge-text: rgba(255, 255, 255, 1);
+    --cuvara-chat-info: rgba(120, 176, 255, 1);
+    --cuvara-chat-warn: rgba(244, 184, 72, 1);
+    --cuvara-chat-error: rgba(255, 120, 130, 1);
+}
