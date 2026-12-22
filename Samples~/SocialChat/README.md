@@ -70,6 +70,7 @@ The screen depends only on `IChatSource`:
 public interface IChatSource
 {
     string LocalName { get; }
+    string DefaultWhisperPeer { get; }
     event Action<ChatMessage> MessageReceived;
     IReadOnlyList<ChatMessage> GetHistory(ChatChannel channel, string whisperPeer = null);
     ChatSendResult Send(ChatChannel channel, string text, string whisperPeer = null);

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
 ### Added
 
 - **Social Chat sample** (`Samples~/SocialChat`). A chat panel with Zone, Party, Guild and Whisper tabs, unread badges, a message list on `UIToolkitListAdapter`, and an input with a live counter against the 200 UTF-16 code unit limit. It shows three feedback states: rate-limited (the input is disabled and counts the wait down), filtered (banned words masked with `*`, the sender is told) and too long. It reads messages only through an in-sample `IChatSource`; `FakeChatSource` implements it in memory, so the sample has no Netcode, Nakama or Shared.GameLogic dependency. Light and dark mode sheets switch through `ICuvaraThemeService`. Documented in `Documentation~/SOCIAL-CHAT-SAMPLE.md`, including how a game swaps in a real chat backend.

@@ -95,6 +95,8 @@ namespace Cuvara.UIToolkit.Samples.SocialChat
 
         public string LocalName => "You";
 
+        public string DefaultWhisperPeer => DefaultPeer;
+
         public event Action<ChatMessage> MessageReceived;
 
         private static double Now => Time.realtimeSinceStartupAsDouble;

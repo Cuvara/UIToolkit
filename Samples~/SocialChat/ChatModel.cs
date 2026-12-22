@@ -118,6 +118,9 @@ namespace Cuvara.UIToolkit.Samples.SocialChat
         /// <summary>The name the local player sends under.</summary>
         string LocalName { get; }
 
+        /// <summary>The initial peer to show when the Whisper tab opens. Empty when the backend has no default.</summary>
+        string DefaultWhisperPeer { get; }
+
         /// <summary>Raised for every message to show: incoming, and the echo of a delivered send.</summary>
         event Action<ChatMessage> MessageReceived;
 

@@ -36,6 +36,7 @@ SocialChatPresenter ──► IChatSource ◄── FakeChatSource
 public interface IChatSource
 {
     string LocalName { get; }
+    string DefaultWhisperPeer { get; }
     event Action<ChatMessage> MessageReceived;
     IReadOnlyList<ChatMessage> GetHistory(ChatChannel channel, string whisperPeer = null);
     ChatSendResult Send(ChatChannel channel, string text, string whisperPeer = null);
@@ -43,6 +44,8 @@ public interface IChatSource
 ```
 
 - `ChatChannel` is `Zone`, `Party`, `Guild` or `Whisper`. A whisper is keyed by the peer's name.
+- `DefaultWhisperPeer` supplies the initial peer shown when the Whisper tab opens. A backend can return an empty
+  string when it has no default conversation.
 - `MessageReceived` is raised for every message to show: incoming messages **and** the echo of a delivered send,
   the way a server echoes them. The presenter therefore has a single path that adds a line.
 - `Send` returns a `ChatSendResult`: a `ChatSendStatus` (`Sent`, `Filtered`, `RateLimited`, `TooLong`, `Empty`,
@@ -129,6 +132,5 @@ The presenter and the view depend only on `IChatSource`, so the change is in the
 at once, deliver the outcome through your own callback, and adapt the presenter's `Submit` to await it. The
 cooldown, the badges and the list code do not change.
 
-Delete `FakeChatSource`, `ChatWordFilter` and `SlidingWindowRateLimiter` when you no longer need them. Nothing else
-in the sample references them, except the `FakeChatSource.DefaultPeer` constant the presenter uses to prefill the
-peer field. Replace it with your own default or an empty string.
+Delete `FakeChatSource`, `ChatWordFilter` and `SlidingWindowRateLimiter` when you no longer need them. Your
+`IChatSource.DefaultWhisperPeer` implementation supplies the initial peer, or it can return an empty string.

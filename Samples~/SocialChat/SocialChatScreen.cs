@@ -254,8 +254,17 @@ namespace Cuvara.UIToolkit.Samples.SocialChat
             subs.Clicked(this.View.SendButton, this.SendFromInput);
 
             // The peer field decides which whisper conversation the list shows.
-            this.View.PeerField.SetValueWithoutNotify(FakeChatSource.DefaultPeer);
-            subs.On<ChangeEvent<string>>(this.View.PeerField, _ => { if (this.active == ChatChannel.Whisper) this.RefreshList(); });
+            this.View.PeerField.SetValueWithoutNotify(this.source.DefaultWhisperPeer ?? string.Empty);
+            subs.On<ChangeEvent<string>>(this.View.PeerField, _ =>
+            {
+                if (this.active != ChatChannel.Whisper) return;
+
+                // Editing the peer field makes that conversation the one being viewed, so any
+                // whisper accumulated for the old conversation is no longer unread.
+                this.unread[(int)ChatChannel.Whisper] = 0;
+                this.RefreshBadges();
+                this.RefreshList();
+            });
 
             // Theme.
             this.View.ThemeButton.text = this.ThemeButtonText();
