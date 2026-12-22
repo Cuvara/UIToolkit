@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `LICENSE` (MIT, Copyright (c) 2026 Cuvara).
 - `Documentation~/OPENUPM.md`: OpenUPM submission file for `com.cuvara.uitoolkit` (human gate `openupm-submission`).
+- `Documentation~/SUPPORT-POLICY.md`: support window (latest minor; previous minor until the next ships), the compatibility rows copied from rpg-mmo-server `backend/docs/PACKAGE-COMPATIBILITY.md` (linked as the source), tested configurations, platforms and issue reporting. README links it.
 
 ### Changed
 

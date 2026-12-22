@@ -48,6 +48,7 @@ On top of that core it ships:
 | [MIGRATION-0.8.md](Documentation~/MIGRATION-0.8.md) | upgrading from 0.7.2 |
 | [CI.md](Documentation~/CI.md) | what CI checks, and what it cannot |
 | [RELEASE-TEST-MATRIX.md](Documentation~/RELEASE-TEST-MATRIX.md) | every test suite, where it runs, and the release checklist |
+| [SUPPORT-POLICY.md](Documentation~/SUPPORT-POLICY.md) | support window, compatibility rows from the cross-package matrix, tested configurations, platforms, issue reporting |
 
 ## Samples
 
@@ -95,6 +96,8 @@ suite. That is only possible because nothing here needs a private submodule to r
 - UniTask `2.5.11` and VContainer `1.18.0`, from OpenUPM (declared dependencies; see below).
 - Optional: `com.unity.entities` `6.6.0` for `Runtime/Ecs/`.
 - Optional: `com.unity.ui.figma` `0.3.0-exp.1` (tested) for the Figma integration.
+
+Which versions are supported, which netcode/dots/SGL versions are pinned with this one, and how to report an issue: [SUPPORT-POLICY.md](Documentation~/SUPPORT-POLICY.md).
 
 ## Install
 
