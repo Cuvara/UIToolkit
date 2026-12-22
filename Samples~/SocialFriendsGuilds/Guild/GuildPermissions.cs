@@ -55,12 +55,14 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
     /// <item><description><b>Kick</b>: a leader kicks an officer or a member. An officer kicks a member only.
     /// Nobody kicks a leader. A member kicks nobody.</description></item>
     /// <item><description><b>Promote</b>: leader only. A member becomes an officer. An officer becomes the leader,
-    /// which is a leadership transfer: the old leader becomes an officer (the fake does this). A leader target is
-    /// refused.</description></item>
+    /// which is a leadership transfer: the server only promotes the target (Nakama <c>GroupUsersPromote</c>), so the
+    /// caller stays a leader and the guild then has two leaders. Leaders cannot act on each other, and the old
+    /// leader may leave afterwards. A leader target is refused.</description></item>
     /// <item><description><b>Demote</b>: leader only, on an officer (to member).</description></item>
     /// <item><description><b>Leave</b>: anyone may leave as far as roles go, so this returns <c>true</c> for every
-    /// role pair. The one state-dependent refusal is not a role rule: the last leader cannot leave while other
-    /// members remain ("transfer leadership first"). The server and the fake enforce it from the member list.</description></item>
+    /// role pair. The one state-dependent refusal is not a role rule: the last leader (the only leader) cannot
+    /// leave while other members remain ("transfer leadership first"). The server and the fake enforce it from the
+    /// member list.</description></item>
     /// </list>
     ///
     /// <para><b>Self target.</b> Invite, Kick, Promote and Demote on yourself are refused by the server, and a
@@ -72,6 +74,9 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
         /// <summary>Whether <paramref name="actor"/> may do <paramref name="action"/> to a member with role <paramref name="target"/>.</summary>
         public static bool Permitted(GuildAction action, GuildRole actor, GuildRole target)
         {
+            // Like the server, refuse any role outside the three valid ones.
+            if (!IsValid(actor) || !IsValid(target)) return false;
+
             switch (action)
             {
                 case GuildAction.Invite:
@@ -95,5 +100,8 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
                     return false;
             }
         }
+
+        private static bool IsValid(GuildRole role) =>
+            role == GuildRole.Leader || role == GuildRole.Officer || role == GuildRole.Member;
     }
 }

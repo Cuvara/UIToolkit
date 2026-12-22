@@ -12,10 +12,11 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
     /// <remarks>
     /// <para>Default roster, you as leader: you, two officers (Brom, Cleo) and four members (Dax, Eli, Fay, Gus).
     /// "Play as" rebuilds the roster so that you hold another role, with one leader, two officers and four
-    /// members every time.</para>
+    /// members at the start.</para>
     ///
-    /// <para><b>Leadership transfer.</b> Promoting an officer makes that officer the leader and the old leader
-    /// (you) an officer, so exactly one leader exists after every operation.</para>
+    /// <para><b>Leadership transfer.</b> Promoting an officer makes that officer a leader and leaves you a leader too,
+    /// as the server does (Nakama <c>GroupUsersPromote</c> on the target only). Two leaders exist afterwards.
+    /// Leaders cannot act on each other. The last-leader rule counts leaders, so after a transfer you may leave.</para>
     ///
     /// <para><b>Check order.</b> Self target, then the permission matrix, then the state rules (already a member,
     /// guild full, last leader). The server's order may differ for requests that break two rules at once.</para>
@@ -161,9 +162,8 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 
             if (target.Role == GuildRole.Officer)
             {
-                // Leadership transfer: the actor, the only leader, becomes an officer.
+                // Leadership transfer: like the server, only the target changes. The actor stays a leader.
                 target.Role = GuildRole.Leader;
-                this.Local.Role = GuildRole.Officer;
             }
             else
             {
@@ -190,8 +190,8 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
             if (!GuildPermissions.Permitted(GuildAction.Leave, local.Role, local.Role))
                 return GuildResult.Fail(GuildErrors.PermissionDenied);
 
-            // There is one leader at a time, so the leader is the last leader.
-            if (local.Role == GuildRole.Leader && this.members.Count > 1)
+            // Same rule as the server: the only leader cannot leave while other members remain.
+            if (local.Role == GuildRole.Leader && this.members.Count(m => m.Role == GuildRole.Leader) == 1 && this.members.Count > 1)
                 return GuildResult.Fail(GuildErrors.LastLeaderCannotLeave);
 
             this.members.Remove(local);

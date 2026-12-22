@@ -11,12 +11,12 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
         public const string CannotTargetSelf = "cannot target yourself";
         public const string LastLeaderCannotLeave = "the last leader cannot leave without transferring leadership";
         public const string GuildFull = "guild is full";
+        public const string NotAMember = "not a member of this guild";
+        public const string UserIdRequired = "user_id is required";
 
         // Sample-only strings for cases the matrix does not cover.
         public const string NotInGuild = "not in a guild";
-        public const string NotAMember = "not a guild member";
         public const string AlreadyMember = "already a member";
-        public const string UserIdRequired = "user id is required";
     }
 
     /// <summary>The outcome of one guild operation. <see cref="Error"/> is empty on success.</summary>

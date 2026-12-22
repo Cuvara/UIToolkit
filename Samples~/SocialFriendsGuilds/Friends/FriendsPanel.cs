@@ -45,6 +45,11 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 
         public void Attach(VisualElement root)
         {
+            // Detach the previous handlers, then allow requests again: the hub can attach this singleton twice.
+            this.Dispose();
+            this.disposed = false;
+            this.busy     = false;
+
             this.content      = root.Q<VisualElement>("friends-content");
             this.addField     = root.Q<TextField>("friends-add-field");
             this.inviteButton = root.Q<Button>("friends-invite-btn");

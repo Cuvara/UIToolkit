@@ -62,8 +62,8 @@ role and watch the buttons change. **Rejoin** rebuilds the guild after you left.
 
 Notes:
 
-- Promoting an officer is a **leadership transfer**: the officer becomes the leader and you become an officer. The Promote button of an officer row has that tooltip.
-- The last leader cannot leave while other members remain ("the last leader cannot leave without transferring leadership"). Transfer leadership first. Leave asks for confirmation.
+- Promoting an officer is a **leadership transfer**: the officer becomes a leader and you stay a leader, so the guild has two leaders (the server only promotes the target). Leaders cannot act on each other. The Promote button of an officer row says "Make <name> a leader."
+- The only leader cannot leave while other members remain ("the last leader cannot leave without transferring leadership"). Transfer leadership first. Leave asks for confirmation.
 - Invite, Kick, Promote and Demote on yourself are refused ("cannot target yourself"), so the panel never offers them on your row.
 - The guild holds at most 8 members and starts with 7, so the second invite fails with "guild is full". The fake adds an invited user at once, as a member.
 - The matrix lives in `GuildPermissions.Permitted`. It mirrors the server (ADR-37, `backend/nakama/guild/roles.go`), which stays authoritative: the UI only hides buttons, and the server checks every request again.

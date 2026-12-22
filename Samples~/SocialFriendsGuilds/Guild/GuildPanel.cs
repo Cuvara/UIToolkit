@@ -183,7 +183,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
                 {
                     var promote = this.ActionButton(actions, "Promote", false, () => this.RunAsync(() => this.source.PromoteAsync(member.UserId), this.PromoteText(member)).Forget());
                     promote.name = "btn-promote";
-                    if (member.Role == GuildRole.Officer) promote.tooltip = "Transfer leadership: you become an officer.";
+                    if (member.Role == GuildRole.Officer) promote.tooltip = "Make " + member.Name + " a leader.";
                 }
 
                 if (GuildPermissions.Permitted(GuildAction.Demote, snapshot.LocalRole, member.Role))
@@ -208,7 +208,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 
         private string PromoteText(GuildMember member) =>
             member.Role == GuildRole.Officer
-                ? member.Name + " is now the leader. You are an officer."
+                ? member.Name + " is now a leader."
                 : member.Name + " is now an officer.";
 
         private static string RoleText(GuildRole role)

@@ -138,9 +138,10 @@ mirrors the authoritative server matrix of ADR-37 (`backend/nakama/guild/roles.g
 | Leave | any | yes | yes | yes |
 
 - **Invite** has no member target yet, so the target role is ignored: the panel asks with `GuildRole.Member`.
-- **Promote** on an officer is a leadership transfer: the old leader becomes an officer, so one leader exists after
-  every operation.
-- **Leave** is permitted for every role. The one refusal is state, not role: the last leader cannot leave while other
+- **Promote** on an officer is a leadership transfer. The server only promotes the target (Nakama
+  `GroupUsersPromote`), so the caller stays a leader and the guild has two leaders. Leaders cannot act on each other,
+  and the old leader may leave afterwards.
+- **Leave** is permitted for every role. The one refusal is state, not role: the only leader cannot leave while other
   members remain.
 - **Self target** is outside the function because it cannot see identity. The panel never offers a button on your own
   row, and the fake and the server refuse it ("cannot target yourself").
