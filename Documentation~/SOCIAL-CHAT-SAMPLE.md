@@ -1,0 +1,136 @@
+# Social Chat sample
+
+`Samples~/SocialChat` is a chat panel built on the package's screen and presenter pattern. It runs against an
+in-sample fake chat source and has no dependency on Netcode, Nakama or Shared.GameLogic. This page explains how it
+is built and how a game replaces the fake source with a real chat backend. For import and run steps, see the
+sample's own `README.md`.
+
+## Architecture
+
+```
+SocialChatSampleBootstrap (MonoBehaviour)
+  creates PanelSettings + UIDocument + RootUIDocument + SocialChatSampleScope
+SocialChatSampleScope (LifetimeScope)
+  RegisterUIToolkit, RegisterScreenFlow, FakeChatSource as IChatSource,
+  SocialChatThemeSwitcher, RegisterScreen<SocialChatPresenter, SocialChatView>
+SocialChatPresenter ──► IChatSource ◄── FakeChatSource
+        │
+        └──► ISocialChatView (SocialChatView) ──► UXML/USS in Resources/SocialChat/
+```
+
+| Type | File | Role |
+|---|---|---|
+| `IChatSource`, `ChatMessage`, `ChatSendResult`, `ChatSendStatus`, `ChatLimits` | `ChatModel.cs` | The only contract the screen knows. |
+| `FakeChatSource` | `FakeChatSource.cs` | In-memory source: history, timed incoming messages, filter, rate limit. |
+| `ChatWordFilter` | `ChatWordFilter.cs` | Masks banned words. Plain C#. |
+| `SlidingWindowRateLimiter` | `SlidingWindowRateLimiter.cs` | Allows N sends per window. Time is passed in. Plain C#. |
+| `SocialChatView` / `ISocialChatView` | `SocialChatScreen.cs` | Queries named elements; exposes small setters (`SetActiveTab`, `SetBadge`, `SetCounter`, `SetFeedback`, `SetInputEnabled`). No logic. |
+| `SocialChatPresenter` | `SocialChatScreen.cs` | Binds the view to an `IChatSource`: tabs, list, sending, feedback, cooldown. |
+| `ChatLineView`, `ChatLinePresenter` | `SocialChatScreen.cs` | One recycled list row. |
+| `SocialChatThemeSwitcher` | `SocialChatThemeSwitcher.cs` | Light and dark switching through `ICuvaraThemeService`. |
+| `SocialChatAssets`, `SocialChatResourcesLoader` | `SocialChatAssets.cs` | `Resources` keys and the `IVisualTreeAssetLoader` that reads them. |
+
+### `IChatSource`
+
+```csharp
+public interface IChatSource
+{
+    string LocalName { get; }
+    string DefaultWhisperPeer { get; }
+    event Action<ChatMessage> MessageReceived;
+    IReadOnlyList<ChatMessage> GetHistory(ChatChannel channel, string whisperPeer = null);
+    ChatSendResult Send(ChatChannel channel, string text, string whisperPeer = null);
+}
+```
+
+- `ChatChannel` is `Zone`, `Party`, `Guild` or `Whisper`. A whisper is keyed by the peer's name.
+- `DefaultWhisperPeer` supplies the initial peer shown when the Whisper tab opens. A backend can return an empty
+  string when it has no default conversation.
+- `MessageReceived` is raised for every message to show: incoming messages **and** the echo of a delivered send,
+  the way a server echoes them. The presenter therefore has a single path that adds a line.
+- `Send` returns a `ChatSendResult`: a `ChatSendStatus` (`Sent`, `Filtered`, `RateLimited`, `TooLong`, `Empty`,
+  `NoRecipient`), the delivered `ChatMessage` (masked text when filtered) and `RetryAfterSeconds` for `RateLimited`.
+
+### The fake source
+
+`FakeChatSource` implements `IChatSource` and `ITickable`. VContainer ticks it, and it delivers a simulated incoming
+message every 2.5 to 6 seconds. Zone is the busiest channel and whispers the rarest, so the unread badges move at
+different speeds. A whisper sent to a peer gets a reply after 1.5 to 3 seconds.
+
+`Send` checks in this order: empty, too long, whisper without a peer, rate limit, then filter. A refused message
+never spends a rate-limit slot. History is capped at 200 messages per conversation.
+
+### The presenter
+
+`SocialChatPresenter` takes `IChatSource`, `IVisualTreeAssetLoader` and `SocialChatThemeSwitcher`. In `OnBindAsync`
+it loads the row template, creates a `UIToolkitListAdapter<ChatMessage, ChatLineView, ChatLinePresenter>` and hooks
+up every handler through `ScreenSubscriptions`: tab clicks, input events, Send, the peer field, the theme button, the
+three demo buttons and the `MessageReceived` subscription. Closing the screen releases all of it, so the presenter
+has no `Dispose`.
+
+Per-tab unread counts live in the presenter. A message that is not for the visible conversation raises the badge of
+its channel, and switching to a tab clears its badge. Your own messages never raise a badge.
+
+## Feedback states
+
+The view has one feedback line under the list. `SetFeedback(ChatFeedbackKind, text)` shows it as `Info`, `Warn` or
+`Error`, or hides it for `None`.
+
+| State | Who decides | What the presenter does |
+|---|---|---|
+| **Rate-limited** | The source returns `RateLimited` with `RetryAfterSeconds`. | Disables the input and Send, shows an `Error` line with a countdown ("wait 6.4 s"), and re-enables both when the wait ends. A UI Toolkit schedule (100 ms) drives the countdown, so it stops with the view. Switching tabs keeps the line while the cooldown runs. |
+| **Filtered** | The source returns `Filtered` with the masked message. | The line is delivered with the masked text and a `filtered` flag in the list, and a `Warn` line tells the sender. |
+| **Too long** | The presenter, before the source is asked. The source also refuses with `TooLong`. | Shows an `Error` line, and the counter turns red (`cuvara-chat-counter--over`). Nothing is sent. |
+
+`NoRecipient` (a whisper with an empty peer name) and `Empty` show a short `Warn` or `Info` hint.
+
+The fake source limit is `FakeChatSource.RateLimitMessages` (5) per `FakeChatSource.RateLimitWindowSeconds` (10 s).
+The word list is `darn`, `heck`, `gosh` and `badword`. The demo buttons (**Banned word**, **Too long**, **Flood x6**)
+put the screen in each state on demand.
+
+## The chat contract: 200 and `*`
+
+Two numbers in `ChatLimits` match the game's chat contract:
+
+- **`MaxMessageLength = 200`**, counted in UTF-16 code units. That is `string.Length`, not code points or grapheme
+  clusters. One emoji outside the Basic Multilingual Plane counts as 2. The counter shows `length/200`. The
+  presenter refuses a longer message before it calls the source, and the fake source refuses it again.
+- **`MaskChar = '*'`**. `ChatWordFilter.Mask` replaces each banned word with `*` characters of the same length.
+  Matching is case-insensitive and by substring. Same length in and out means a masked message never grows past 200.
+
+Keep both equal to what your backend enforces. The filter in this sample is a stand-in: in a real game the
+authoritative filter runs on the server, and a client filter only masks text before it is shown.
+
+## Theming and theme switching
+
+The sample ships two mode sheets, `SocialChatLight.uss` and `SocialChatDark.uss`. Each sets the package `--cuvara-*`
+roles and the sample's `--cuvara-chat-*` tokens on `:root` of the document. `SocialChatScreen.uss` only reads them,
+every colour with a fallback, and sets none.
+
+`SocialChatThemeSwitcher` loads both sheets from `Resources`, registers them with `ICuvaraThemeService`
+(`RegisterModeSheets`) and switches with `SetModeSheet`. A switch is one call on the document root, and no screen code
+re-binds. The built-in dialog and toasts read the same `--cuvara-*` roles, so they follow the mode too. The entry
+point applies light mode at start, and the **Dark mode** / **Light mode** header button toggles it. Add a third mode
+with a third sheet that sets the same tokens. See [THEMING.md](THEMING.md) for the token contract.
+
+## Replacing the fake source with a real backend
+
+The presenter and the view depend only on `IChatSource`, so the change is in the composition root.
+
+1. Write a class that implements `IChatSource` over your chat backend (for example a Nakama chat channel client).
+2. In `SocialChatSampleScope.Configure`, replace `builder.RegisterEntryPoint<FakeChatSource>()` with your
+   registration, for example `builder.Register<MyChatSource>(Lifetime.Singleton).As<IChatSource>()`. If your source
+   needs a tick, register it as an entry point instead.
+3. Keep the contract:
+   - Raise `MessageReceived` for incoming messages **and** for the echo of your own delivered sends.
+   - Return `RateLimited` with `RetryAfterSeconds` when the backend refuses for rate.
+   - Return `Filtered` with the masked message when the backend masked text.
+   - Return `TooLong`, `Empty` or `NoRecipient` for the refusals the screen can show.
+4. Keep `ChatLimits.MaxMessageLength` equal to the limit your backend enforces.
+
+`Send` is synchronous in this sample to keep it small. A network source usually answers later. Return from `Send`
+at once, deliver the outcome through your own callback, and adapt the presenter's `Submit` to await it. The
+cooldown, the badges and the list code do not change.
+
+Delete `FakeChatSource`, `ChatWordFilter` and `SlidingWindowRateLimiter` when you no longer need them. Your
+`IChatSource.DefaultWhisperPeer` implementation supplies the initial peer, or it can return an empty string.

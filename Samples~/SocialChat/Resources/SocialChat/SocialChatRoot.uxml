@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!--
+        The three layers RootUIDocument resolves by name: closed (hidden), show (screens), overlay (popups).
+        A copy of the package's Runtime/Managers/RootUIDocument.uxml, shipped with the sample because a
+        package asset is not reachable from Resources and the bootstrap builds its document at runtime.
+    -->
+    <ui:VisualElement name="root-ui-layers" picking-mode="Ignore" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0;">
+        <ui:VisualElement name="root-ui-closed" picking-mode="Ignore" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none;" />
+        <ui:VisualElement name="root-ui-show" picking-mode="Ignore" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0;" />
+        <ui:VisualElement name="root-ui-overlay" picking-mode="Ignore" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0;" />
+    </ui:VisualElement>
+</ui:UXML>

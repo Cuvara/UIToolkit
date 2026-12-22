@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- One message row. Styled by SocialChatScreen.uss through the screen it sits in. -->
+    <ui:VisualElement name="line-root" class="cuvara-chat-line">
+        <ui:VisualElement class="cuvara-chat-line__head">
+            <ui:Label name="line-sender" class="cuvara-chat-line__sender" text="Sender" />
+            <ui:Label name="line-time" class="cuvara-chat-line__time" text="00:00" />
+            <ui:Label name="line-flag" class="cuvara-chat-line__flag" text="filtered" />
+        </ui:VisualElement>
+        <ui:Label name="line-text" class="cuvara-chat-line__text" text="Message" />
+    </ui:VisualElement>
+</ui:UXML>

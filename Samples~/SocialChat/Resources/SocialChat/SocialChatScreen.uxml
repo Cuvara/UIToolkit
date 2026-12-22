@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="SocialChatScreen.uss" />
+    <ui:VisualElement name="chat-screen" class="cuvara-chat-screen">
+        <ui:VisualElement name="chat-panel" class="cuvara-chat-panel">
+
+            <ui:VisualElement class="cuvara-chat-header">
+                <ui:Label name="chat-title" class="cuvara-chat-title" text="Social chat" />
+                <ui:Button name="btn-theme" class="cuvara-chat-button cuvara-chat-button--ghost" text="Dark mode" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="tab-strip" class="cuvara-chat-tabs">
+                <ui:VisualElement name="tab-zone" class="cuvara-chat-tab">
+                    <ui:Label name="tab-zone-title" class="cuvara-chat-tab__title" text="Zone" picking-mode="Ignore" />
+                    <ui:Label name="tab-zone-badge" class="cuvara-chat-tab__badge" text="0" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tab-party" class="cuvara-chat-tab">
+                    <ui:Label name="tab-party-title" class="cuvara-chat-tab__title" text="Party" picking-mode="Ignore" />
+                    <ui:Label name="tab-party-badge" class="cuvara-chat-tab__badge" text="0" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tab-guild" class="cuvara-chat-tab">
+                    <ui:Label name="tab-guild-title" class="cuvara-chat-tab__title" text="Guild" picking-mode="Ignore" />
+                    <ui:Label name="tab-guild-badge" class="cuvara-chat-tab__badge" text="0" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="tab-whisper" class="cuvara-chat-tab">
+                    <ui:Label name="tab-whisper-title" class="cuvara-chat-tab__title" text="Whisper" picking-mode="Ignore" />
+                    <ui:Label name="tab-whisper-badge" class="cuvara-chat-tab__badge" text="0" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="peer-row" class="cuvara-chat-peer-row">
+                <ui:Label class="cuvara-chat-peer-label" text="Whisper to" />
+                <ui:TextField name="peer-field" class="cuvara-chat-peer-field" />
+            </ui:VisualElement>
+
+            <ui:ListView name="message-list" class="cuvara-chat-list" selection-type="None" virtualization-method="DynamicHeight" />
+
+            <ui:Label name="feedback" class="cuvara-chat-feedback cuvara-chat-feedback--hidden" text="" />
+
+            <ui:VisualElement class="cuvara-chat-input-row">
+                <ui:TextField name="chat-input" class="cuvara-chat-input" />
+                <ui:Label name="char-counter" class="cuvara-chat-counter" text="0/200" />
+                <ui:Button name="btn-send" class="cuvara-chat-button cuvara-chat-button--primary" text="Send" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="cuvara-chat-demo-row">
+                <ui:Label class="cuvara-chat-demo-label" text="Try:" />
+                <ui:Button name="demo-filter" class="cuvara-chat-button cuvara-chat-button--ghost" text="Banned word" />
+                <ui:Button name="demo-long" class="cuvara-chat-button cuvara-chat-button--ghost" text="Too long" />
+                <ui:Button name="demo-flood" class="cuvara-chat-button cuvara-chat-button--ghost" text="Flood x6" />
+            </ui:VisualElement>
+
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
