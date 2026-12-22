@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="GuildPanel.uss" />
+    <ui:VisualElement name="guild-root" class="cuvara-social-guild">
+
+        <ui:VisualElement name="play-row" class="cuvara-social-guild-play-row">
+            <ui:Label class="cuvara-social-guild-play-label" text="Play as (sample)" />
+            <ui:Button name="play-leader" class="cuvara-social-guild-play" text="Leader" />
+            <ui:Button name="play-officer" class="cuvara-social-guild-play" text="Officer" />
+            <ui:Button name="play-member" class="cuvara-social-guild-play" text="Member" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="guild-body" class="cuvara-social-guild-body">
+            <ui:VisualElement class="cuvara-social-guild-header">
+                <ui:Label name="guild-name" class="cuvara-social-guild-name" text="Guild" />
+                <ui:Label name="guild-count" class="cuvara-social-guild-count" text="0/0 members" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="invite-row" class="cuvara-social-guild-invite-row">
+                <ui:TextField name="invite-field" class="cuvara-social-guild-invite-field" />
+                <ui:Button name="btn-invite" class="cuvara-social-guild-button cuvara-social-guild-button--primary" text="Invite" />
+            </ui:VisualElement>
+
+            <ui:ScrollView name="member-scroll" class="cuvara-social-guild-list">
+                <ui:VisualElement name="member-list" class="cuvara-social-guild-members" />
+            </ui:ScrollView>
+
+            <ui:VisualElement class="cuvara-social-guild-footer">
+                <ui:Button name="btn-leave" class="cuvara-social-guild-button cuvara-social-guild-button--danger" text="Leave guild" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="guild-empty" class="cuvara-social-guild-empty cuvara-social-guild-hidden">
+            <ui:Label class="cuvara-social-guild-empty-text" text="You are not in a guild." />
+            <ui:Button name="btn-rejoin" class="cuvara-social-guild-button cuvara-social-guild-button--primary" text="Rejoin (sample)" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
