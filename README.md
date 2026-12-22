@@ -48,6 +48,7 @@ On top of that core it ships:
 | [MIGRATION-0.8.md](Documentation~/MIGRATION-0.8.md) | upgrading from 0.7.2 |
 | [CI.md](Documentation~/CI.md) | what CI checks, and what it cannot |
 | [RELEASE-TEST-MATRIX.md](Documentation~/RELEASE-TEST-MATRIX.md) | every test suite, where it runs, and the release checklist |
+| [SUPPORT-POLICY.md](Documentation~/SUPPORT-POLICY.md) | support window, compatibility rows from the cross-package matrix, tested configurations, platforms, issue reporting |
 
 ## Samples
 
@@ -96,9 +97,36 @@ suite. That is only possible because nothing here needs a private submodule to r
 - Optional: `com.unity.entities` `6.6.0` for `Runtime/Ecs/`.
 - Optional: `com.unity.ui.figma` `0.3.0-exp.1` (tested) for the Figma integration.
 
+Which versions are supported, which netcode/dots/SGL versions are pinned with this one, and how to report an issue: [SUPPORT-POLICY.md](Documentation~/SUPPORT-POLICY.md).
+
 ## Install
 
-Add the package to `Packages/manifest.json` by git URL, pinned to a release tag:
+### OpenUPM scoped registry (recommended)
+
+Add the OpenUPM registry and the package to `Packages/manifest.json`:
+
+```jsonc
+{
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": ["com.cuvara", "com.cysharp", "jp.hadashikick"]
+    }
+  ],
+  "dependencies": {
+    "com.cuvara.uitoolkit": "0.10.0"
+  },
+  "testables": ["com.cuvara.uitoolkit"]
+}
+```
+
+The OpenUPM route works once the package is listed on OpenUPM. The submission is pending;
+see [OPENUPM.md](Documentation~/OPENUPM.md). Until then, use the git URL below.
+
+### Git URL (fallback)
+
+Pin the package to a release tag:
 
 ```jsonc
 {
@@ -106,16 +134,19 @@ Add the package to `Packages/manifest.json` by git URL, pinned to a release tag:
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
   ],
   "dependencies": {
-    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.8.0"
+    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.10.0"
   },
   "testables": ["com.cuvara.uitoolkit"]
 }
 ```
 
+For the git route, UniTask and VContainer must be resolvable: keep the OpenUPM scoped
+registry above, which carries both.
+
 `testables` is optional; it runs the package's tests in your project. Releases are the
 `v*` tags of this repository, and `CHANGELOG.md` lists what each one changed. The release
 workflow also publishes an npm copy to GitHub Packages as `@cuvara/uitoolkit`; Unity projects
-install from the git URL above.
+install from OpenUPM or the git URL above.
 
 The OpenUPM scoped registry covers UniTask and VContainer. **A UPM package cannot declare a
 scoped registry of its own**, so this belongs to the consuming project and there is no way to
