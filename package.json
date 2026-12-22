@@ -58,6 +58,11 @@
       "displayName": "Social Chat",
       "description": "A chat panel with four channel tabs (Zone, Party, Guild, Whisper), unread badges, a message list, a text input with a live counter against the 200 UTF-16 code unit limit, and three feedback states: rate-limited, filtered and too long. Built on the package's screen and presenter pattern against an in-sample fake chat source behind one IChatSource interface, with no Netcode, Nakama or Shared.GameLogic dependency. Light and dark themes switch from a header button. Import, add SocialChatSampleBootstrap to an empty GameObject, press Play.",
       "path": "Samples~/SocialChat"
+    },
+    {
+      "displayName": "Social Friends and Guilds",
+      "description": "A social hub with three independent panels: a Friends list (invite, accept, decline, remove, block, unblock, with presence), a Guild screen (members with leader, officer and member roles, invite, promote, demote, kick and leave, with every button gated by the guild permission matrix) and a matchmaking queue widget (queue, cancel, search timer and timeout). Built on the package's screen and presenter pattern against in-sample fakes behind one interface per panel, with no Netcode, Nakama or Shared.GameLogic dependency. Light and dark themes switch from a header button. Import, add SocialFriendsGuildsSampleBootstrap to an empty GameObject, press Play.",
+      "path": "Samples~/SocialFriendsGuilds"
     }
   ],
   "testables": [
