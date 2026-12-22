@@ -1,0 +1,53 @@
+/* Social tokens shared by all feature sheets.
+ * --cuvara-social-backdrop: Background behind the hub.
+ * --cuvara-social-panel-bg: Main panel surface.
+ * --cuvara-social-border: Panel, row and control outlines.
+ * --cuvara-social-text: Primary readable text.
+ * --cuvara-social-muted: Secondary text and hints.
+ * --cuvara-social-accent: Selected tabs and primary actions.
+ * --cuvara-social-on-accent: Text on accent backgrounds.
+ * --cuvara-social-input-bg: Input and selected tab surface.
+ * --cuvara-social-row-bg: Default list row surface.
+ * --cuvara-social-row-alt-bg: Alternating list row surface.
+ * --cuvara-social-badge-bg: Notification badge background.
+ * --cuvara-social-badge-text: Notification badge text.
+ * --cuvara-social-info: Informational feedback.
+ * --cuvara-social-warn: Warning feedback.
+ * --cuvara-social-error: Error feedback.
+ * --cuvara-social-danger: Destructive action emphasis.
+ * --cuvara-social-role-leader: Guild leader role.
+ * --cuvara-social-role-officer: Guild officer role.
+ * --cuvara-social-role-member: Guild member role.
+ * --cuvara-social-online: Online presence indicator.
+ * --cuvara-social-offline: Offline presence indicator.
+ */
+:root {
+    --cuvara-color-scrim: rgba(20, 24, 32, 0.45);
+    --cuvara-color-on-primary: rgba(255, 255, 255, 1);
+    --cuvara-color-surface-raised: rgba(238, 241, 246, 0.98);
+    --cuvara-color-surface:rgba(255,255,255,1);
+    --cuvara-color-on-surface:rgba(28,32,40,1);
+    --cuvara-color-primary:rgba(36,99,214,1);
+    --cuvara-social-backdrop:rgba(214,220,230,1);
+    --cuvara-social-panel-bg:rgba(255,255,255,1);
+    --cuvara-social-border:rgba(196,203,215,1);
+    --cuvara-social-text:rgba(28,32,40,1);
+    --cuvara-social-muted:rgba(104,112,128,1);
+    --cuvara-social-accent:rgba(36,99,214,1);
+    --cuvara-social-on-accent:rgba(255,255,255,1);
+    --cuvara-social-input-bg:rgba(244,246,250,1);
+    --cuvara-social-row-bg:rgba(255,255,255,1);
+    --cuvara-social-row-alt-bg:rgba(244,246,250,1);
+    --cuvara-social-badge-bg:rgba(214,48,60,1);
+    --cuvara-social-badge-text:rgba(255,255,255,1);
+    --cuvara-social-info:rgba(36,99,214,1);
+    --cuvara-social-warn:rgba(176,108,0,1);
+    --cuvara-social-error:rgba(200,38,52,1);
+    --cuvara-social-danger:rgba(200,38,52,1);
+    --cuvara-social-role-leader:rgba(130,70,180,1);
+    --cuvara-social-role-officer:rgba(36,99,214,1);
+    --cuvara-social-role-member:rgba(104,112,128,1);
+    --cuvara-social-online:rgba(30,150,75,1);
+    --cuvara-social-offline:rgba(140,145,155,1);
+    }
+

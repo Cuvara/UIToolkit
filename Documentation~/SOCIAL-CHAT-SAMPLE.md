@@ -134,3 +134,5 @@ cooldown, the badges and the list code do not change.
 
 Delete `FakeChatSource`, `ChatWordFilter` and `SlidingWindowRateLimiter` when you no longer need them. Your
 `IChatSource.DefaultWhisperPeer` implementation supplies the initial peer, or it can return an empty string.
+
+See also [SOCIAL-FRIENDS-GUILDS-SAMPLE.md](SOCIAL-FRIENDS-GUILDS-SAMPLE.md) for the friends, guild and matchmaking sample built in the same style.

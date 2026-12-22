@@ -1,0 +1,111 @@
+/*
+ * Guild panel. Reads the --cuvara-social-* tokens from the mode sheets on the document root; every colour has a
+ * fallback. No :root rule here: a :root in a feature sheet would shadow the mode sheet inside the panel.
+ */
+
+.cuvara-social-guild { flex-grow: 1; flex-direction: column; }
+.cuvara-social-guild-hidden { display: none; }
+
+/* ---- Play as (sample only) ---- */
+
+.cuvara-social-guild-play-row { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.cuvara-social-guild-play-label { margin-right: 8px; font-size: 12px; color: var(--cuvara-social-muted, rgba(146, 154, 170, 1)); }
+.cuvara-social-guild-play {
+    margin: 0 4px 0 0;
+    padding: 3px 10px;
+    font-size: 12px;
+    color: var(--cuvara-social-muted, rgba(146, 154, 170, 1));
+    background-color: var(--cuvara-social-input-bg, rgba(20, 22, 28, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+    border-radius: 4px;
+}
+.cuvara-social-guild-play--active, .cuvara-social-guild-play--active:hover {
+    color: var(--cuvara-social-on-accent, rgba(255, 255, 255, 1));
+    background-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1));
+    border-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1));
+}
+
+/* ---- Body ---- */
+
+.cuvara-social-guild-body { flex-grow: 1; flex-direction: column; }
+.cuvara-social-guild-header { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cuvara-social-guild-name { font-size: 18px; -unity-font-style: bold; color: var(--cuvara-social-text, rgba(236, 239, 245, 1)); }
+.cuvara-social-guild-count { font-size: 13px; color: var(--cuvara-social-muted, rgba(146, 154, 170, 1)); }
+
+.cuvara-social-guild-invite-row { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.cuvara-social-guild-invite-field { flex-grow: 1; margin: 0 8px 0 0; }
+
+/* ---- Member list ---- */
+
+.cuvara-social-guild-list {
+    flex-grow: 1;
+    background-color: var(--cuvara-social-row-bg, rgba(30, 33, 40, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+    border-radius: 6px;
+}
+.cuvara-social-guild-members { flex-direction: column; }
+
+.cuvara-social-guild-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 38px;
+    padding: 4px 10px;
+    background-color: var(--cuvara-social-row-bg, rgba(30, 33, 40, 1));
+}
+.cuvara-social-guild-row--alt { background-color: var(--cuvara-social-row-alt-bg, rgba(20, 22, 28, 1)); }
+.cuvara-social-guild-row--you { border-left-width: 3px; border-left-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1)); }
+
+.cuvara-social-guild-member-name { flex-grow: 1; font-size: 14px; color: var(--cuvara-social-text, rgba(236, 239, 245, 1)); }
+
+.cuvara-social-guild-role {
+    min-width: 62px;
+    margin-right: 10px;
+    padding: 2px 8px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    color: var(--cuvara-social-on-accent, rgba(255, 255, 255, 1));
+    border-radius: 9px;
+}
+.cuvara-social-guild-role--leader { background-color: var(--cuvara-social-role-leader, rgba(160, 96, 210, 1)); }
+.cuvara-social-guild-role--officer { background-color: var(--cuvara-social-role-officer, rgba(86, 150, 255, 1)); }
+.cuvara-social-guild-role--member { background-color: var(--cuvara-social-role-member, rgba(146, 154, 170, 1)); }
+
+.cuvara-social-guild-actions { flex-direction: row; justify-content: flex-end; min-width: 170px; }
+.cuvara-social-guild-action {
+    margin: 0 0 0 4px;
+    padding: 3px 8px;
+    font-size: 12px;
+    color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+    background-color: var(--cuvara-social-input-bg, rgba(20, 22, 28, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+    border-radius: 4px;
+}
+.cuvara-social-guild-action--danger { color: var(--cuvara-social-danger, rgba(230, 80, 90, 1)); border-color: var(--cuvara-social-danger, rgba(230, 80, 90, 1)); }
+
+/* ---- Buttons ---- */
+
+.cuvara-social-guild-button {
+    margin: 0;
+    padding: 6px 14px;
+    color: var(--cuvara-social-text, rgba(236, 239, 245, 1));
+    background-color: var(--cuvara-social-input-bg, rgba(20, 22, 28, 1));
+    border-width: 1px;
+    border-color: var(--cuvara-social-border, rgba(64, 70, 84, 1));
+    border-radius: 4px;
+}
+.cuvara-social-guild-button--primary {
+    color: var(--cuvara-social-on-accent, rgba(255, 255, 255, 1));
+    background-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1));
+    border-color: var(--cuvara-social-accent, rgba(86, 150, 255, 1));
+}
+.cuvara-social-guild-button--danger { color: var(--cuvara-social-danger, rgba(230, 80, 90, 1)); border-color: var(--cuvara-social-danger, rgba(230, 80, 90, 1)); }
+
+.cuvara-social-guild-footer { flex-direction: row; justify-content: flex-end; margin-top: 8px; }
+
+/* ---- Empty state ---- */
+
+.cuvara-social-guild-empty { flex-grow: 1; align-items: center; justify-content: center; }
+.cuvara-social-guild-empty-text { margin-bottom: 12px; font-size: 16px; color: var(--cuvara-social-muted, rgba(146, 154, 170, 1)); }

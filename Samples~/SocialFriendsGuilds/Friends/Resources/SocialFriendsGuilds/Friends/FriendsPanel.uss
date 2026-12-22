@@ -1,0 +1,142 @@
+/*
+ * Friends panel. Colours come only from the --cuvara-social-* tokens that the Light and Dark mode sheets
+ * define on the document root. No :root rule here: it would shadow the mode sheet inside the panel.
+ */
+
+.cuvara-social-friends-root {
+    flex-grow: 1;
+    flex-direction: column;
+}
+
+/* ---- Add row ---- */
+
+.cuvara-social-friends-add-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.cuvara-social-friends-add-field {
+    flex-grow: 1;
+    margin: 0 8px 0 0;
+}
+
+.cuvara-social-friends-add-field > Label {
+    color: var(--cuvara-social-muted);
+}
+
+.cuvara-social-friends-hint {
+    margin-bottom: 8px;
+    font-size: 12px;
+    white-space: normal;
+    color: var(--cuvara-social-muted);
+}
+
+/* ---- Buttons ---- */
+
+.cuvara-social-friends-button {
+    margin: 0 0 0 6px;
+    padding: 4px 10px;
+    border-width: 1px;
+    border-radius: 6px;
+    font-size: 13px;
+    background-color: var(--cuvara-social-input-bg);
+    border-color: var(--cuvara-social-border);
+    color: var(--cuvara-social-text);
+}
+
+.cuvara-social-friends-button--primary,
+.cuvara-social-friends-button--primary:hover {
+    background-color: var(--cuvara-social-accent);
+    border-color: var(--cuvara-social-accent);
+    color: var(--cuvara-social-on-accent);
+    -unity-font-style: bold;
+}
+
+.cuvara-social-friends-button--danger,
+.cuvara-social-friends-button--danger:hover {
+    border-color: var(--cuvara-social-danger);
+    color: var(--cuvara-social-danger);
+}
+
+.cuvara-social-friends-button:disabled {
+    opacity: 0.45;
+}
+
+/* ---- Empty state ---- */
+
+.cuvara-social-friends-empty {
+    margin: 16px 0;
+    -unity-text-align: middle-center;
+    color: var(--cuvara-social-muted);
+}
+
+.cuvara-social-friends-empty--hidden {
+    display: none;
+}
+
+/* ---- Sections ---- */
+
+.cuvara-social-friends-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 120px;
+}
+
+.cuvara-social-friends-section {
+    margin-bottom: 10px;
+}
+
+.cuvara-social-friends-section--hidden {
+    display: none;
+}
+
+.cuvara-social-friends-section-title {
+    margin-bottom: 4px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: var(--cuvara-social-text);
+}
+
+.cuvara-social-friends-rows {
+    border-width: 1px;
+    border-radius: 6px;
+    border-color: var(--cuvara-social-border);
+}
+
+/* ---- Rows ---- */
+
+.cuvara-social-friends-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 10px;
+    background-color: var(--cuvara-social-row-bg);
+}
+
+.cuvara-social-friends-row--alt {
+    background-color: var(--cuvara-social-row-alt-bg);
+}
+
+.cuvara-social-friends-dot {
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 5px;
+    background-color: var(--cuvara-social-offline);
+}
+
+.cuvara-social-friends-dot--online {
+    background-color: var(--cuvara-social-online);
+}
+
+.cuvara-social-friends-name {
+    flex-grow: 1;
+    font-size: 15px;
+    color: var(--cuvara-social-text);
+}
+
+.cuvara-social-friends-presence {
+    margin-right: 6px;
+    font-size: 12px;
+    color: var(--cuvara-social-muted);
+}
