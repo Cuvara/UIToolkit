@@ -101,7 +101,42 @@ Which versions are supported, which netcode/dots/SGL versions are pinned with th
 
 ## Install
 
-### OpenUPM scoped registry (recommended)
+### Git URL
+
+Pin the package to a release tag:
+
+```jsonc
+{
+  "scopedRegistries": [
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
+  ],
+  "dependencies": {
+    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.10.0"
+  },
+  "testables": ["com.cuvara.uitoolkit"]
+}
+```
+
+For the git route, UniTask and VContainer must be resolvable: keep the OpenUPM scoped
+registry from the snippet above, which carries both.
+
+`testables` is optional; it runs the package's tests in your project. Releases are the
+`v*` tags of this repository, and `CHANGELOG.md` lists what each one changed. The release
+workflow also publishes an npm copy to GitHub Packages as `@cuvara/uitoolkit`; Unity projects
+install from the git URL (or from OpenUPM once the package is listed).
+
+The OpenUPM scoped registry covers UniTask and VContainer. **A UPM package cannot declare a
+scoped registry of its own**, so this belongs to the consuming project and there is no way to
+ship it from here. That is also why `com.frostbun.*` is not a dependency: asset loading goes
+through `IVisualTreeAssetLoader`, which you implement over Addressables, `Resources`, or
+whatever you already use.
+
+**VContainer is required, not optional.** An earlier draft gated the registration assembly
+behind a versionDefine so the package would install without it. That gating is
+gone — this project standardises on VContainer for all dependency injection, so "no container"
+is not a supported configuration and the branch existed without anything exercising it.
+
+### OpenUPM scoped registry (not yet listed)
 
 Add the OpenUPM registry and the package to `Packages/manifest.json`:
 
@@ -121,43 +156,9 @@ Add the OpenUPM registry and the package to `Packages/manifest.json`:
 }
 ```
 
-The OpenUPM route works once the package is listed on OpenUPM. The submission is pending;
-see [OPENUPM.md](Documentation~/OPENUPM.md). Until then, use the git URL below.
-
-### Git URL (fallback)
-
-Pin the package to a release tag:
-
-```jsonc
-{
-  "scopedRegistries": [
-    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
-  ],
-  "dependencies": {
-    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.10.0"
-  },
-  "testables": ["com.cuvara.uitoolkit"]
-}
-```
-
-For the git route, UniTask and VContainer must be resolvable: keep the OpenUPM scoped
-registry above, which carries both.
-
-`testables` is optional; it runs the package's tests in your project. Releases are the
-`v*` tags of this repository, and `CHANGELOG.md` lists what each one changed. The release
-workflow also publishes an npm copy to GitHub Packages as `@cuvara/uitoolkit`; Unity projects
-install from OpenUPM or the git URL above.
-
-The OpenUPM scoped registry covers UniTask and VContainer. **A UPM package cannot declare a
-scoped registry of its own**, so this belongs to the consuming project and there is no way to
-ship it from here. That is also why `com.frostbun.*` is not a dependency: asset loading goes
-through `IVisualTreeAssetLoader`, which you implement over Addressables, `Resources`, or
-whatever you already use.
-
-**VContainer is required, not optional.** An earlier draft gated the registration assembly
-behind a versionDefine so the package would install without it. That gating is
-gone — this project standardises on VContainer for all dependency injection, so "no container"
-is not a supported configuration and the branch existed without anything exercising it.
+**Pending:** `com.cuvara.uitoolkit` is not listed on OpenUPM yet, so this route does not
+resolve the package today. The submission is pending; see [OPENUPM.md](Documentation~/OPENUPM.md).
+Until it is listed, use the git URL above.
 
 ### Optional: the Figma connector
 
