@@ -102,12 +102,18 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             UiInputSimulator.Click(Panel, UiInputSimulator.Center(element));
         }
 
-        IEnumerator WaitIdle(float seconds = 4f)
+        // How long a test waits for a transition to end. The runner needs about 1 frame (the click) + PrototypeTransition.StartFrames
+        // (3) + the frames of the animation and of its end event, and a themed frame took 0.5-1.5 s on the software-rasterising CI
+        // runner: a few seconds are not enough there while the runner is right. A transition that really never ends fails after
+        // this cap only (its wall-clock safety fires within a second or two).
+        const float EndCapSeconds = 15f;
+
+        IEnumerator WaitIdle(float seconds = EndCapSeconds)
         {
             var until = Time.realtimeSinceStartup + seconds;
             while (m_Runner.IsTransitioning && Time.realtimeSinceStartup < until)
                 yield return null;
-            Assert.IsFalse(m_Runner.IsTransitioning, "the transition ended");
+            Assert.IsFalse(m_Runner.IsTransitioning, "the transition ended within " + seconds + " s");
             yield return Frames(2);
         }
 
@@ -157,7 +163,7 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         }
 
         // frames until `done` holds or the time is up; returns how long it took
-        IEnumerator Until(System.Func<bool> done, float seconds = 3f)
+        IEnumerator Until(System.Func<bool> done, float seconds = EndCapSeconds)
         {
             var until = Time.realtimeSinceStartup + seconds;
             while (!done() && Time.realtimeSinceStartup < until)
@@ -210,13 +216,15 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             yield return Boot();
             Click("GoButton");
             var start = Time.realtimeSinceStartup;
+            var info = m_Runner.LastTransition;
             yield return Frames(1);
             var detail = m_Runner.ScreenRoot;
             var maxX = 0f;
             var sawMid = false;
             var log = new System.Text.StringBuilder();
             var clock = new FrameClock();
-            while (m_Runner.IsTransitioning && Time.realtimeSinceStartup - start < 3f)
+            // sample until the transition ends, like WaitIdle: the cap is for a runner that never ends, not for a slow frame clock
+            while (m_Runner.IsTransitioning && Time.realtimeSinceStartup - start < EndCapSeconds)
             {
                 clock.Tick();
                 var x = detail.resolvedStyle.translate.x;
@@ -226,13 +234,17 @@ namespace Cuvara.UIToolkit.Prototype.Tests
                     sawMid = true;
                 yield return null;
             }
-            var elapsed = Time.realtimeSinceStartup - start;
-            Assert.IsFalse(m_Runner.IsTransitioning);
+            var now = Time.realtimeSinceStartup;
+            Assert.IsFalse(m_Runner.IsTransitioning, "the transition ended within " + EndCapSeconds + " s of the click; the longest gap between frames was " +
+                                                    clock.MaxGapMs.ToString("0") + " ms, samples (ms:resolved/inline): " + log);
             Observed(sawMid, clock, 300f, "an intermediate frame was sampled: " + log);
             Assert.Greater(maxX, 1000f, "slide in `left` starts at the right edge: translate x = +100% of the panel");
             Assert.AreEqual(0f, detail.resolvedStyle.translate.x, 0.5f, "settles at its place");
+            // the duration counts from the real start of the animation (3 frames after the click), not from the click: those
+            // frames are as slow as any other
+            Assert.GreaterOrEqual(info.StartedAt, 0f, "the animation started");
             if (!clock.TooCoarseFor(300f))
-                Assert.That(elapsed, Is.InRange(0.2f, 0.9f), "took about 300 ms");
+                Assert.That(now - info.StartedAt, Is.InRange(0.2f, 0.9f), "took about 300 ms, longest gap between frames " + clock.MaxGapMs.ToString("0") + " ms");
             ReportInconclusive();
         }
 
@@ -251,12 +263,22 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             yield return Until(() => info.StartedAt >= 0f || !m_Runner.IsTransitioning);
             Assert.GreaterOrEqual(info.StartedAt, 0f, "the animation started (it was not finished before its start)");
             var startedAt = info.StartedAt;
-            var until = Time.realtimeSinceStartup + 3f;
+            var clock = new FrameClock();
+            var until = Time.realtimeSinceStartup + EndCapSeconds;
             while (m_Runner.IsTransitioning && Time.realtimeSinceStartup < until)
+            {
+                clock.Tick();
                 yield return null;
+            }
             var took = Time.realtimeSinceStartup - startedAt;
+            Assert.IsFalse(m_Runner.IsTransitioning, "the transition ended within " + EndCapSeconds + " s; the longest gap between frames was " +
+                                                    clock.MaxGapMs.ToString("0") + " ms");
             Assert.AreEqual(0, cancels, "no transition was cancelled");
-            Assert.That(took, Is.InRange(0.25f, 1.2f), "the slide ran about its 300 ms after it started");
+            // not cut short by the slow frames before the start: this lower bound holds at any frame rate. The upper bound is
+            // 300 ms plus the frames that notice the end, so it only means something when the frames are fine
+            Assert.GreaterOrEqual(took, 0.25f, "the slide ran its 300 ms after it started");
+            if (!clock.TooCoarseFor(300f))
+                Assert.LessOrEqual(took, 1.2f, "the slide ran about its 300 ms after it started, longest gap between frames " + clock.MaxGapMs.ToString("0") + " ms");
         }
 
         [UnityTest]
