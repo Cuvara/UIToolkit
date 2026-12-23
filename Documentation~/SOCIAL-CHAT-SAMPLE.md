@@ -135,4 +135,30 @@ cooldown, the badges and the list code do not change.
 Delete `FakeChatSource`, `ChatWordFilter` and `SlidingWindowRateLimiter` when you no longer need them. Your
 `IChatSource.DefaultWhisperPeer` implementation supplies the initial peer, or it can return an empty string.
 
+## Sample tests
+
+`Samples~/SocialChat/Tests/` holds the sample's PlayMode tests. They import with the sample, so they
+need no change in the importing project.
+
+| | |
+|---|---|
+| Assembly | `Cuvara.UIToolkit.Samples.SocialChat.Tests` (asmdef in `Samples~/SocialChat/Tests/`, `UNITY_INCLUDE_TESTS`, references the sample assembly) |
+| Mode | PlayMode |
+| Fake backend | A fake social chat service shaped like Netcode's client chat API, registered behind the sample's own `IChatSource` in place of `FakeChatSource`. It pushes messages per channel and can simulate a send failure and a rate limit. The tests do not reference Netcode. |
+| Cases | the zone, party, guild and whisper tabs, a send failure, a rate limit (the cooldown line and the disabled input) and the 200-unit counter |
+
+The tests drive the real `SocialChatPresenter`, `SocialChatView`, `ChatWordFilter` and
+`SlidingWindowRateLimiter`. Only the source is replaced, which is the same seam
+[a real backend uses](#replacing-the-fake-source-with-a-real-backend).
+
+**Run them in a project that imported the sample:** import **Social Chat** from the Package
+Manager, then open **Window > General > Test Runner > PlayMode** and run
+`Cuvara.UIToolkit.Samples.SocialChat.Tests`. A package installed from disk or git needs no
+`testables` entry for a sample, because the imported copy lives under `Assets/Samples/`. The
+project needs `com.unity.test-framework`.
+
+**CI** runs them in the `Compile and test samples` job, after the compile step, and fails the job
+if the assembly is missing from the results or executes zero tests. See
+[CI.md](CI.md#sample-tests-in-the-samples-job).
+
 See also [SOCIAL-FRIENDS-GUILDS-SAMPLE.md](SOCIAL-FRIENDS-GUILDS-SAMPLE.md) for the friends, guild and matchmaking sample built in the same style.
