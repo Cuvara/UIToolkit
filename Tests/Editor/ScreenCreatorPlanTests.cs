@@ -30,11 +30,11 @@ namespace Cuvara.UIToolkit.Editor.Tests
             foreach (var type in new[] { ScreenType.Screen, ScreenType.Popup })
             {
                 var names = ScreenCreatorPlan.Build(Request(type, ScreenSource.NewUxml)).Select(f => f.FileName);
-                Assert.That(names, Is.EqualTo(new[] { "ShopScreen.cs", "Shop.uxml", "Shop.uss", "ShopPresenterTests.cs" }), $"{type}");
+                Assert.That(names, Is.EqualTo(new[] { "ShopScreen.cs", "Shop.uxml", "Shop.uss", "ShopViewModelTests.cs" }), $"{type}");
             }
 
             var itemNames = ScreenCreatorPlan.Build(Request(ScreenType.Item, ScreenSource.NewUxml)).Select(f => f.FileName);
-            Assert.That(itemNames, Is.EqualTo(new[] { "ShopScreen.cs", "Shop.uxml", "ShopPresenterTests.cs" }));
+            Assert.That(itemNames, Is.EqualTo(new[] { "ShopScreen.cs", "Shop.uxml", "ShopViewModelTests.cs" }));
         }
 
         [Test]
@@ -49,8 +49,8 @@ namespace Cuvara.UIToolkit.Editor.Tests
                     ScreenCreatorTemplates.SelectScriptTemplate(type, hasModel || type == ScreenType.Item), "Game.Feature", "Shop")));
                 Assert.That(files["Shop.uxml"], Is.EqualTo(ScreenCreatorTemplates.Substitute(
                     ScreenCreatorTemplates.SelectUxmlTemplate(type), "Game.Feature", "Shop")));
-                Assert.That(files["ShopPresenterTests.cs"], Is.EqualTo(ScreenCreatorTemplates.Substitute(
-                    ScreenCreatorTemplates.SelectTestTemplate(), "Game.Feature", "Shop")));
+                Assert.That(files["ShopViewModelTests.cs"], Is.EqualTo(ScreenCreatorTemplates.Substitute(
+                    ScreenCreatorTemplates.SelectTestTemplate(type), "Game.Feature", "Shop")));
             }
         }
 
@@ -61,7 +61,7 @@ namespace Cuvara.UIToolkit.Editor.Tests
             foreach (var hasModel in new[] { true, false })
             {
                 var names = ScreenCreatorPlan.Build(Request(type, ScreenSource.ExistingUxml, hasModel)).Select(f => f.FileName).ToArray();
-                Assert.That(names, Is.EqualTo(new[] { "ShopScreen.cs", "ShopPresenterTests.cs" }), $"{type}/hasModel={hasModel}");
+                Assert.That(names, Is.EqualTo(new[] { "ShopScreen.cs", "ShopViewModelTests.cs" }), $"{type}/hasModel={hasModel}");
                 Assert.That(names.Any(n => n.EndsWith(".uxml", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".uss", StringComparison.OrdinalIgnoreCase)), Is.False);
             }
         }

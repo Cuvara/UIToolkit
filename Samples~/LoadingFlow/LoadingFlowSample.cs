@@ -9,7 +9,9 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
     using Cuvara.UIToolkit.Input;
     using Cuvara.UIToolkit.Managers;
     using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
     using Cysharp.Threading.Tasks;
+    using Unity.Properties;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -19,7 +21,15 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
     //
     // Features shown: Push, Pop, Replace, PopToRoot, Modal+DimsBelow, Model parameters,
     //   OnActivate/OnDeactivate/OnSuspend/OnResume lifecycle, OnBackRequested override,
-    //   BackNavigationSource, ScreenSubscriptions, UIToolkitListAdapter, lifecycle labels.
+    //   BackNavigationSource, ScreenSubscriptions, BindableList + BaseBindableItemView, lifecycle labels.
+    //
+    // Every screen is a ViewModel (BaseScreenViewModel / BasePopupViewModel) plus a bindable
+    // view (BaseBindableView<TViewModel>). The ViewModel never touches its view; the view
+    // declares its bindings once in OnBind and the navigator binds/unbinds it automatically.
+    //
+    // The ViewModels use the package source generator: an [ObservableProperty] field becomes a
+    // notifying [CreateProperty] property, a [UICommand] method becomes a get-only command property.
+    // Every ViewModel class is partial so the generator can add those members.
     // -------------------------------------------------------------------------------------
 
     #region Asset loader
@@ -39,71 +49,81 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Main screen — 5 buttons, lifecycle label, depth display
 
-    public interface IMainScreenView : IUIToolkitView
+    public sealed partial class MainScreenViewModel : BaseScreenViewModel
     {
-        Button InfoButton { get; }
-        Button ConfirmButton { get; }
-        Button SettingsButton { get; }
-        Button InventoryButton { get; }
-        Button ReplaceButton { get; }
-        Label LifecycleLabel { get; }
-        Label NavDepthLabel { get; }
-    }
+        // Generated: LifecycleText, DepthText (notifying properties) and
+        // InfoCommand, ConfirmCommand, SettingsCommand, InventoryCommand, ReplaceCommand.
+        [ObservableProperty] private string lifecycleText = "State: Opening";
+        [ObservableProperty] private string depthText = "Depth: -";
 
-    public sealed class MainScreenView : BaseUIToolkitView, IMainScreenView
-    {
-        public Button InfoButton { get; }
-        public Button ConfirmButton { get; }
-        public Button SettingsButton { get; }
-        public Button InventoryButton { get; }
-        public Button ReplaceButton { get; }
-        public Label LifecycleLabel { get; }
-        public Label NavDepthLabel { get; }
+        [UICommand]
+        private void Info() => this.Nav.PushAsync<InfoPopupViewModel>().Forget();
 
-        public MainScreenView(VisualTreeAsset asset) : base(asset)
-        {
-            this.StretchToParent();
-            this.InfoButton = this.Root.Q<Button>("btn-info");
-            this.ConfirmButton = this.Root.Q<Button>("btn-confirm");
-            this.SettingsButton = this.Root.Q<Button>("btn-settings");
-            this.InventoryButton = this.Root.Q<Button>("btn-inventory");
-            this.ReplaceButton = this.Root.Q<Button>("btn-replace");
-            this.LifecycleLabel = this.Root.Q<Label>("lifecycle-label");
-            this.NavDepthLabel = this.Root.Q<Label>("nav-depth");
-        }
-    }
+        // Model parameter — pass custom message to ConfirmPopup
+        [UICommand]
+        private void Confirm() =>
+            this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
+                new ConfirmModel("Delete save data?", "This cannot be undone.")).Forget();
 
-    public sealed class MainScreenPresenter : BaseUIToolkitScreenPresenter<IMainScreenView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
-        {
-            subs.Clicked(this.View.InfoButton, () => this.Nav.PushAsync<InfoPopupPresenter>().Forget());
-            // Model parameter — pass custom message to ConfirmPopup
-            subs.Clicked(this.View.ConfirmButton, () =>
-                this.Nav.PushAsync<ConfirmPopupPresenter, ConfirmModel>(
-                    new ConfirmModel("Delete save data?", "This cannot be undone.")).Forget());
-            subs.Clicked(this.View.SettingsButton, () => this.Nav.PushAsync<SettingsPopupPresenter>().Forget());
-            subs.Clicked(this.View.InventoryButton, () => this.Nav.PushAsync<InventoryPopupPresenter>().Forget());
-            // Replace — swaps this screen for SecondScreen (no stack push)
-            subs.Clicked(this.View.ReplaceButton, () => this.Nav.ReplaceAsync<SecondScreenPresenter>().Forget());
-            return UniTask.CompletedTask;
-        }
+        [UICommand]
+        private void Settings() => this.Nav.PushAsync<SettingsPopupViewModel>().Forget();
+
+        [UICommand]
+        private void Inventory() => this.Nav.PushAsync<InventoryPopupViewModel>().Forget();
+
+        // Replace — swaps this screen for SecondScreen (no stack push)
+        [UICommand]
+        private void Replace() => this.Nav.ReplaceAsync<SecondScreenViewModel>().Forget();
 
         protected override void OnActivate()
         {
-            this.View.LifecycleLabel.text = "State: Active";
-            this.View.NavDepthLabel.text = $"Depth: {this.Nav.Depth}";
+            this.LifecycleText = "State: Active";
+            this.DepthText = $"Depth: {this.Nav.Depth}";
         }
 
         protected override void OnSuspend()
         {
-            this.View.LifecycleLabel.text = "State: Suspended";
+            this.LifecycleText = "State: Suspended";
         }
 
         protected override void OnResume()
         {
-            this.View.LifecycleLabel.text = "State: Active (resumed)";
-            this.View.NavDepthLabel.text = $"Depth: {this.Nav.Depth}";
+            this.LifecycleText = "State: Active (resumed)";
+            this.DepthText = $"Depth: {this.Nav.Depth}";
+        }
+    }
+
+    public sealed class MainScreenView : BaseBindableView<MainScreenViewModel>
+    {
+        private readonly Button infoButton;
+        private readonly Button confirmButton;
+        private readonly Button settingsButton;
+        private readonly Button inventoryButton;
+        private readonly Button replaceButton;
+        private readonly Label lifecycleLabel;
+        private readonly Label navDepthLabel;
+
+        public MainScreenView(VisualTreeAsset asset) : base(asset)
+        {
+            this.StretchToParent();
+            this.infoButton = this.Root.Q<Button>("btn-info");
+            this.confirmButton = this.Root.Q<Button>("btn-confirm");
+            this.settingsButton = this.Root.Q<Button>("btn-settings");
+            this.inventoryButton = this.Root.Q<Button>("btn-inventory");
+            this.replaceButton = this.Root.Q<Button>("btn-replace");
+            this.lifecycleLabel = this.Root.Q<Label>("lifecycle-label");
+            this.navDepthLabel = this.Root.Q<Label>("nav-depth");
+        }
+
+        protected override void OnBind(MainScreenViewModel vm, ViewBindings b)
+        {
+            b.Command(this.infoButton, vm.InfoCommand);
+            b.Command(this.confirmButton, vm.ConfirmCommand);
+            b.Command(this.settingsButton, vm.SettingsCommand);
+            b.Command(this.inventoryButton, vm.InventoryCommand);
+            b.Command(this.replaceButton, vm.ReplaceCommand);
+            b.Text(this.lifecycleLabel, nameof(MainScreenViewModel.LifecycleText));
+            b.Text(this.navDepthLabel, nameof(MainScreenViewModel.DepthText));
         }
     }
 
@@ -111,54 +131,29 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Second screen — reached by Replace or Push, shows PopToRoot + lifecycle
 
-    public interface ISecondScreenView : IUIToolkitView
+    public sealed partial class SecondScreenViewModel : BaseScreenViewModel
     {
-        Button PushButton { get; }
-        Button ModalButton { get; }
-        Button PopButton { get; }
-        Button PopToRootButton { get; }
-        Label LifecycleLabel { get; }
-        Label StateLabel { get; }
-        Label NavDepthLabel { get; }
-    }
+        // Generated: LifecycleText, StateText, DepthText and
+        // PushCommand, ModalCommand, PopCommand, PopToRootCommand.
+        [ObservableProperty] private string lifecycleText = "State: Opening";
+        [ObservableProperty] private string stateText = "Opening...";
+        [ObservableProperty] private string depthText = "Depth: -";
 
-    public sealed class SecondScreenView : BaseUIToolkitView, ISecondScreenView
-    {
-        public Button PushButton { get; }
-        public Button ModalButton { get; }
-        public Button PopButton { get; }
-        public Button PopToRootButton { get; }
-        public Label LifecycleLabel { get; }
-        public Label StateLabel { get; }
-        public Label NavDepthLabel { get; }
+        // Push another SecondScreen — builds a deep stack
+        [UICommand]
+        private void Push() => this.Nav.PushAsync<SecondScreenViewModel>().Forget();
 
-        public SecondScreenView(VisualTreeAsset asset) : base(asset)
-        {
-            this.StretchToParent();
-            this.PushButton = this.Root.Q<Button>("btn-push");
-            this.ModalButton = this.Root.Q<Button>("btn-modal");
-            this.PopButton = this.Root.Q<Button>("btn-pop");
-            this.PopToRootButton = this.Root.Q<Button>("btn-pop-to-root");
-            this.LifecycleLabel = this.Root.Q<Label>("lifecycle-label");
-            this.StateLabel = this.Root.Q<Label>("state-label");
-            this.NavDepthLabel = this.Root.Q<Label>("nav-depth");
-        }
-    }
+        [UICommand]
+        private void Modal() =>
+            this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
+                new ConfirmModel("From Second Screen", "Modal pushed from the second screen.")).Forget();
 
-    public sealed class SecondScreenPresenter : BaseUIToolkitScreenPresenter<ISecondScreenView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
-        {
-            // Push another SecondScreen — builds a deep stack
-            subs.Clicked(this.View.PushButton, () => this.Nav.PushAsync<SecondScreenPresenter>().Forget());
-            subs.Clicked(this.View.ModalButton, () =>
-                this.Nav.PushAsync<ConfirmPopupPresenter, ConfirmModel>(
-                    new ConfirmModel("From Second Screen", "Modal pushed from the second screen.")).Forget());
-            subs.Clicked(this.View.PopButton, () => this.Nav.PopAsync().Forget());
-            // PopToRoot — pops everything down to the first screen
-            subs.Clicked(this.View.PopToRootButton, () => this.Nav.PopToRootAsync().Forget());
-            return UniTask.CompletedTask;
-        }
+        [UICommand]
+        private void Pop() => this.Nav.PopAsync().Forget();
+
+        // PopToRoot — pops everything down to the first screen
+        [UICommand]
+        private void PopToRoot() => this.Nav.PopToRootAsync().Forget();
 
         // OnBackRequested override — custom per-screen back handling
         protected override bool OnBackRequested()
@@ -170,28 +165,62 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
         protected override void OnActivate()
         {
-            this.View.LifecycleLabel.text = "State: Active";
-            this.View.StateLabel.text = "OnActivate fired — this screen is on top.";
-            this.View.NavDepthLabel.text = $"Depth: {this.Nav.Depth}";
+            this.LifecycleText = "State: Active";
+            this.StateText = "OnActivate fired — this screen is on top.";
+            this.DepthText = $"Depth: {this.Nav.Depth}";
         }
 
         protected override void OnDeactivate()
         {
-            this.View.LifecycleLabel.text = "State: Deactivated";
-            this.View.StateLabel.text = "OnDeactivate — no longer on top.";
+            this.LifecycleText = "State: Deactivated";
+            this.StateText = "OnDeactivate — no longer on top.";
         }
 
         protected override void OnSuspend()
         {
-            this.View.LifecycleLabel.text = "State: Suspended";
-            this.View.StateLabel.text = "OnSuspend — hidden by a full-screen push.";
+            this.LifecycleText = "State: Suspended";
+            this.StateText = "OnSuspend — hidden by a full-screen push.";
         }
 
         protected override void OnResume()
         {
-            this.View.LifecycleLabel.text = "State: Active (resumed)";
-            this.View.StateLabel.text = "OnResume — back on top after pop.";
-            this.View.NavDepthLabel.text = $"Depth: {this.Nav.Depth}";
+            this.LifecycleText = "State: Active (resumed)";
+            this.StateText = "OnResume — back on top after pop.";
+            this.DepthText = $"Depth: {this.Nav.Depth}";
+        }
+    }
+
+    public sealed class SecondScreenView : BaseBindableView<SecondScreenViewModel>
+    {
+        private readonly Button pushButton;
+        private readonly Button modalButton;
+        private readonly Button popButton;
+        private readonly Button popToRootButton;
+        private readonly Label lifecycleLabel;
+        private readonly Label stateLabel;
+        private readonly Label navDepthLabel;
+
+        public SecondScreenView(VisualTreeAsset asset) : base(asset)
+        {
+            this.StretchToParent();
+            this.pushButton = this.Root.Q<Button>("btn-push");
+            this.modalButton = this.Root.Q<Button>("btn-modal");
+            this.popButton = this.Root.Q<Button>("btn-pop");
+            this.popToRootButton = this.Root.Q<Button>("btn-pop-to-root");
+            this.lifecycleLabel = this.Root.Q<Label>("lifecycle-label");
+            this.stateLabel = this.Root.Q<Label>("state-label");
+            this.navDepthLabel = this.Root.Q<Label>("nav-depth");
+        }
+
+        protected override void OnBind(SecondScreenViewModel vm, ViewBindings b)
+        {
+            b.Command(this.pushButton, vm.PushCommand);
+            b.Command(this.modalButton, vm.ModalCommand);
+            b.Command(this.popButton, vm.PopCommand);
+            b.Command(this.popToRootButton, vm.PopToRootCommand);
+            b.Text(this.lifecycleLabel, nameof(SecondScreenViewModel.LifecycleText));
+            b.Text(this.stateLabel, nameof(SecondScreenViewModel.StateText));
+            b.Text(this.navDepthLabel, nameof(SecondScreenViewModel.DepthText));
         }
     }
 
@@ -199,28 +228,28 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Info popup (modal, dims below)
 
-    public interface IInfoPopupView : IUIToolkitView
+    public sealed partial class InfoPopupViewModel : BasePopupViewModel
     {
-        Button CloseButton { get; }
+        // Generated: CloseCommand. The base class already has a protected Close(), so the
+        // command method hides it with `new` and forwards to it; the generated command
+        // name stays CloseCommand.
+        [UICommand]
+        private new void Close() => base.Close();
     }
 
-    public sealed class InfoPopupView : BaseUIToolkitView, IInfoPopupView
+    public sealed class InfoPopupView : BaseBindableView<InfoPopupViewModel>
     {
-        public Button CloseButton { get; }
+        private readonly Button closeButton;
 
         public InfoPopupView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
-            this.CloseButton = this.Root.Q<Button>("btn-close");
+            this.closeButton = this.Root.Q<Button>("btn-close");
         }
-    }
 
-    public sealed class InfoPopupPresenter : BaseUIToolkitPopupPresenter<IInfoPopupView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(InfoPopupViewModel vm, ViewBindings b)
         {
-            subs.Clicked(this.View.CloseButton, this.Close);
-            return UniTask.CompletedTask;
+            b.Command(this.closeButton, vm.CloseCommand);
         }
     }
 
@@ -235,46 +264,53 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
         public ConfirmModel(string title, string body) { this.Title = title; this.Body = body; }
     }
 
-    public interface IConfirmPopupView : IUIToolkitView
+    // Model-parameterized popup — receives ConfirmModel via PushAsync<T, TModel>(model)
+    public sealed partial class ConfirmPopupViewModel : BasePopupViewModel<ConfirmModel>
     {
-        Label TitleLabel { get; }
-        Label BodyLabel { get; }
-        Button CancelButton { get; }
-        Button OkButton { get; }
+        // Generated: Title, Body, CancelCommand, OkCommand.
+        [ObservableProperty] private string title = string.Empty;
+        [ObservableProperty] private string body = string.Empty;
+
+        [UICommand]
+        private void Cancel() => this.Close();
+
+        [UICommand]
+        private void Ok()
+        {
+            Debug.Log($"[ConfirmPopup] Confirmed: {this.Title}");
+            this.Close();
+        }
+
+        protected override UniTask OnInitializeAsync(ConfirmModel model, ScreenSubscriptions subs, CancellationToken ct)
+        {
+            this.Title = model.Title;
+            this.Body = model.Body;
+            return UniTask.CompletedTask;
+        }
     }
 
-    public sealed class ConfirmPopupView : BaseUIToolkitView, IConfirmPopupView
+    public sealed class ConfirmPopupView : BaseBindableView<ConfirmPopupViewModel>
     {
-        public Label TitleLabel { get; }
-        public Label BodyLabel { get; }
-        public Button CancelButton { get; }
-        public Button OkButton { get; }
+        private readonly Label titleLabel;
+        private readonly Label bodyLabel;
+        private readonly Button cancelButton;
+        private readonly Button okButton;
 
         public ConfirmPopupView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
-            this.TitleLabel = this.Root.Q<Label>("popup-title");
-            this.BodyLabel = this.Root.Q<Label>("popup-body");
-            this.CancelButton = this.Root.Q<Button>("btn-cancel");
-            this.OkButton = this.Root.Q<Button>("btn-ok");
+            this.titleLabel = this.Root.Q<Label>("popup-title");
+            this.bodyLabel = this.Root.Q<Label>("popup-body");
+            this.cancelButton = this.Root.Q<Button>("btn-cancel");
+            this.okButton = this.Root.Q<Button>("btn-ok");
         }
-    }
 
-    // Model-parameterized popup — receives ConfirmModel via PushAsync<T, TModel>(model)
-    public sealed class ConfirmPopupPresenter : BaseUIToolkitPopupPresenter<IConfirmPopupView, ConfirmModel>
-    {
-        protected override UniTask OnBindAsync(ConfirmModel model, ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(ConfirmPopupViewModel vm, ViewBindings b)
         {
-            this.View.TitleLabel.text = model.Title;
-            this.View.BodyLabel.text = model.Body;
-
-            subs.Clicked(this.View.CancelButton, this.Close);
-            subs.Clicked(this.View.OkButton, () =>
-            {
-                Debug.Log($"[ConfirmPopup] Confirmed: {model.Title}");
-                this.Close();
-            });
-            return UniTask.CompletedTask;
+            b.Text(this.titleLabel, nameof(ConfirmPopupViewModel.Title));
+            b.Text(this.bodyLabel, nameof(ConfirmPopupViewModel.Body));
+            b.Command(this.cancelButton, vm.CancelCommand);
+            b.Command(this.okButton, vm.OkCommand);
         }
     }
 
@@ -282,123 +318,105 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Settings popup
 
-    public interface ISettingsPopupView : IUIToolkitView
+    public sealed partial class SettingsPopupViewModel : BasePopupViewModel
     {
-        Slider MusicSlider { get; }
-        Slider SfxSlider { get; }
-        Toggle FullscreenToggle { get; }
-        Button CloseButton { get; }
+        // Generated: MusicVolume, SfxVolume, Fullscreen and CloseCommand.
+        // The three settings are input-control values, so the view binds them TwoWay (b.Value).
+        // Initial values mirror SettingsPopup.uxml (music 80, sfx 100, fullscreen on).
+        [ObservableProperty] private float musicVolume = 80f;
+        [ObservableProperty] private float sfxVolume = 100f;
+        [ObservableProperty] private bool fullscreen = true;
+
+        // Each generated setter calls its On<Name>Changed hook after a real change, once the
+        // notification went out. Implementing the hook replaces the Set(..., onChanged) callback.
+        partial void OnMusicVolumeChanged(float value) => Debug.Log($"[Settings] Music: {value:F0}%");
+
+        partial void OnSfxVolumeChanged(float value) => Debug.Log($"[Settings] SFX: {value:F0}%");
+
+        partial void OnFullscreenChanged(bool value) => Debug.Log($"[Settings] Fullscreen: {value}");
+
+        // Hides the protected base Close() and forwards to it, so the command is CloseCommand.
+        [UICommand]
+        private new void Close() => base.Close();
     }
 
-    public sealed class SettingsPopupView : BaseUIToolkitView, ISettingsPopupView
+    public sealed class SettingsPopupView : BaseBindableView<SettingsPopupViewModel>
     {
-        public Slider MusicSlider { get; }
-        public Slider SfxSlider { get; }
-        public Toggle FullscreenToggle { get; }
-        public Button CloseButton { get; }
+        private readonly Slider musicSlider;
+        private readonly Slider sfxSlider;
+        private readonly Toggle fullscreenToggle;
+        private readonly Button closeButton;
 
         public SettingsPopupView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
-            this.MusicSlider = this.Root.Q<Slider>("slider-music");
-            this.SfxSlider = this.Root.Q<Slider>("slider-sfx");
-            this.FullscreenToggle = this.Root.Q<Toggle>("toggle-fullscreen");
-            this.CloseButton = this.Root.Q<Button>("btn-close");
+            this.musicSlider = this.Root.Q<Slider>("slider-music");
+            this.sfxSlider = this.Root.Q<Slider>("slider-sfx");
+            this.fullscreenToggle = this.Root.Q<Toggle>("toggle-fullscreen");
+            this.closeButton = this.Root.Q<Button>("btn-close");
         }
-    }
 
-    public sealed class SettingsPopupPresenter : BaseUIToolkitPopupPresenter<ISettingsPopupView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(SettingsPopupViewModel vm, ViewBindings b)
         {
-            this.View.MusicSlider.RegisterValueChangedCallback(evt =>
-                Debug.Log($"[Settings] Music: {evt.newValue:F0}%"));
-            this.View.SfxSlider.RegisterValueChangedCallback(evt =>
-                Debug.Log($"[Settings] SFX: {evt.newValue:F0}%"));
-            this.View.FullscreenToggle.RegisterValueChangedCallback(evt =>
-                Debug.Log($"[Settings] Fullscreen: {evt.newValue}"));
-
-            subs.Clicked(this.View.CloseButton, this.Close);
-            return UniTask.CompletedTask;
+            b.Value(this.musicSlider, nameof(SettingsPopupViewModel.MusicVolume));
+            b.Value(this.sfxSlider, nameof(SettingsPopupViewModel.SfxVolume));
+            b.Value(this.fullscreenToggle, nameof(SettingsPopupViewModel.Fullscreen));
+            b.Command(this.closeButton, vm.CloseCommand);
         }
     }
 
     #endregion
 
-    #region Inventory popup — UIToolkitListAdapter demo
+    #region Inventory popup — BindableList + BaseBindableItemView demo
 
-    public readonly struct InventoryItem
+    /// <summary>One inventory row. A ViewModel of its own, so the row view binds by path.</summary>
+    public sealed class InventoryItem : BindableViewModel
     {
-        public readonly string Icon;
-        public readonly string Name;
-        public readonly string Description;
-        public readonly int Quantity;
-
         public InventoryItem(string icon, string name, string desc, int qty)
         {
-            this.Icon = icon; this.Name = name; this.Description = desc; this.Quantity = qty;
+            this.Icon = icon;
+            this.Name = name;
+            this.Description = desc;
+            this.QuantityText = $"x{qty}";
+        }
+
+        [CreateProperty] public string Icon { get; }
+        [CreateProperty] public string Name { get; }
+        [CreateProperty] public string Description { get; }
+        [CreateProperty] public string QuantityText { get; }
+    }
+
+    public sealed class InventoryItemView : BaseBindableItemView<InventoryItem>
+    {
+        private readonly Label iconLabel;
+        private readonly Label nameLabel;
+        private readonly Label descLabel;
+        private readonly Label qtyLabel;
+
+        public InventoryItemView(VisualTreeAsset template) : base(template)
+        {
+            this.iconLabel = this.Root.Q<Label>("item-icon");
+            this.nameLabel = this.Root.Q<Label>("item-name");
+            this.descLabel = this.Root.Q<Label>("item-desc");
+            this.qtyLabel = this.Root.Q<Label>("item-qty");
+        }
+
+        protected override void OnBind(ViewBindings b)
+        {
+            // Paths are relative to the row (InventoryItem), bound once per recycled slot.
+            b.Text(this.iconLabel, nameof(InventoryItem.Icon));
+            b.Text(this.nameLabel, nameof(InventoryItem.Name));
+            b.Text(this.descLabel, nameof(InventoryItem.Description));
+            b.Text(this.qtyLabel, nameof(InventoryItem.QuantityText));
         }
     }
 
-    public sealed class InventoryItemView : IUIToolkitItemView
+    public sealed partial class InventoryPopupViewModel : BasePopupViewModel
     {
-        public VisualElement Root { get; }
-        public Label IconLabel { get; }
-        public Label NameLabel { get; }
-        public Label DescLabel { get; }
-        public Label QtyLabel { get; }
-
-        public InventoryItemView(VisualElement root)
+        public InventoryPopupViewModel()
         {
-            this.Root = root;
-            this.IconLabel = root.Q<Label>("item-icon");
-            this.NameLabel = root.Q<Label>("item-name");
-            this.DescLabel = root.Q<Label>("item-desc");
-            this.QtyLabel = root.Q<Label>("item-qty");
-        }
-    }
-
-    public sealed class InventoryItemPresenter : BaseUIToolkitItemPresenter<InventoryItemView, InventoryItem>
-    {
-        public override void BindData(InventoryItem param)
-        {
-            this.View.IconLabel.text = param.Icon;
-            this.View.NameLabel.text = param.Name;
-            this.View.DescLabel.text = param.Description;
-            this.View.QtyLabel.text = $"x{param.Quantity}";
-        }
-    }
-
-    public interface IInventoryPopupView : IUIToolkitView
-    {
-        ListView ItemList { get; }
-        Button CloseButton { get; }
-    }
-
-    public sealed class InventoryPopupView : BaseUIToolkitView, IInventoryPopupView
-    {
-        public ListView ItemList { get; }
-        public Button CloseButton { get; }
-
-        public InventoryPopupView(VisualTreeAsset asset) : base(asset)
-        {
-            this.StretchToParent();
-            this.ItemList = this.Root.Q<ListView>("item-list");
-            this.CloseButton = this.Root.Q<Button>("btn-close");
-        }
-    }
-
-    public sealed class InventoryPopupPresenter : BaseUIToolkitPopupPresenter<IInventoryPopupView>
-    {
-        private UIToolkitListAdapter<InventoryItem, InventoryItemView, InventoryItemPresenter> adapter;
-
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
-        {
-            var itemTemplate = Resources.Load<VisualTreeAsset>("InventoryItem");
-            this.adapter = new UIToolkitListAdapter<InventoryItem, InventoryItemView, InventoryItemPresenter>(
-                this.View.ItemList, itemTemplate, fixedItemHeight: 56f);
-
-            this.adapter.SetItems(new[]
+            this.Items = new BindableList<InventoryItem>();
+            this.Items.ReplaceAll(new[]
             {
                 new InventoryItem("\U0001F5E1", "Iron Sword", "A sturdy blade for beginners.", 1),
                 new InventoryItem("\U0001F6E1", "Wooden Shield", "Blocks minor attacks.", 1),
@@ -411,9 +429,33 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
                 new InventoryItem("\U0001F9EA", "Antidote", "Cures poison status.", 4),
                 new InventoryItem("\U0001F511", "Dungeon Key", "Opens sealed dungeon doors.", 1),
             });
+        }
 
-            subs.Clicked(this.View.CloseButton, this.Close);
-            return UniTask.CompletedTask;
+        public BindableList<InventoryItem> Items { get; }
+
+        // Generated: CloseCommand. Hides the protected base Close() and forwards to it.
+        [UICommand]
+        private new void Close() => base.Close();
+    }
+
+    public sealed class InventoryPopupView : BaseBindableView<InventoryPopupViewModel>
+    {
+        private readonly ListView itemList;
+        private readonly Button closeButton;
+
+        public InventoryPopupView(VisualTreeAsset asset) : base(asset)
+        {
+            this.StretchToParent();
+            this.itemList = this.Root.Q<ListView>("item-list");
+            this.closeButton = this.Root.Q<Button>("btn-close");
+            this.itemList.fixedItemHeight = 56f;
+        }
+
+        protected override void OnBind(InventoryPopupViewModel vm, ViewBindings b)
+        {
+            var itemTemplate = Resources.Load<VisualTreeAsset>("InventoryItem");
+            b.List(this.itemList, vm.Items, () => new InventoryItemView(itemTemplate));
+            b.Command(this.closeButton, vm.CloseCommand);
         }
     }
 
@@ -443,7 +485,7 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
             this.backSource.BackHandler = this.navigator.HandleBack;
             this.navigator.RootBackPolicy = RootBackPolicy.NotHandled;
 
-            await this.navigator.PushAsync<MainScreenPresenter>();
+            await this.navigator.PushAsync<MainScreenViewModel>();
         }
 
         public void Dispose() => this.backSource?.Dispose();

@@ -2,6 +2,8 @@ namespace Cuvara.UIToolkit.Samples.NotificationPopup
 {
     using System;
     using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
+    using Unity.Properties;
     using UnityEngine.UIElements;
 
     /// <summary>Which button row a <see cref="NotificationPopupView"/> shows.</summary>
@@ -15,8 +17,75 @@ namespace Cuvara.UIToolkit.Samples.NotificationPopup
     }
 
     /// <summary>
-    /// The smallest complete screen this package can express: a UXML popup, a lifecycle,
-    /// and two buttons — with no host framework involved at any point.
+    /// What the popup says and what its buttons do. Plain C#: it never sees a
+    /// <c>VisualElement</c>, so it can be built and driven in a test with no UI at all.
+    /// </summary>
+    /// <remarks>
+    /// <para>The two actions arrive as callbacks and leave as commands. Whoever creates the
+    /// ViewModel decides what "confirm" and "cancel" mean — quit the game, close a panel,
+    /// forward to a signal bus — and the view only presses the commands.</para>
+    /// </remarks>
+    public sealed class NotificationPopupViewModel : BindableViewModel
+    {
+        private string title = string.Empty;
+        private string content = string.Empty;
+        private NotificationType type;
+
+        public NotificationPopupViewModel(Action onConfirmed, Action onCancelled)
+        {
+            // Get-only and created here: the view binds to them as soon as it is bound.
+            this.Confirm = new UICommand(onConfirmed ?? (() => { }));
+            this.Cancel  = new UICommand(onCancelled ?? (() => { }));
+        }
+
+        public UICommand Confirm { get; }
+
+        public UICommand Cancel { get; }
+
+        [CreateProperty]
+        public string Title
+        {
+            get => this.title;
+            set => this.Set(ref this.title, value);
+        }
+
+        [CreateProperty]
+        public string Content
+        {
+            get => this.content;
+            set => this.Set(ref this.content, value);
+        }
+
+        /// <summary>Which button row is shown. Setting it updates both row flags.</summary>
+        public NotificationType Type
+        {
+            get => this.type;
+            set
+            {
+                if (this.Set(ref this.type, value)) this.NotifyAlso(nameof(this.ShowsCloseRow), nameof(this.ShowsOptionRow));
+            }
+        }
+
+        /// <summary>True while the single-OK row is the one to show.</summary>
+        [CreateProperty]
+        public bool ShowsCloseRow => this.type == NotificationType.Close;
+
+        /// <summary>True while the Cancel + OK row is the one to show.</summary>
+        [CreateProperty]
+        public bool ShowsOptionRow => this.type == NotificationType.Option;
+
+        /// <summary>Sets the two texts and picks which button row is shown.</summary>
+        public void SetContent(string titleText, string contentText, NotificationType notificationType)
+        {
+            this.Title   = titleText;
+            this.Content = contentText;
+            this.Type    = notificationType;
+        }
+    }
+
+    /// <summary>
+    /// The smallest complete MVVM screen this package can express: a UXML popup bound to a
+    /// ViewModel, with no host framework involved at any point.
     /// </summary>
     /// <remarks>
     /// <para>This is a SAMPLE, and its job is to be readable rather than to be reused. Copy
@@ -25,29 +94,23 @@ namespace Cuvara.UIToolkit.Samples.NotificationPopup
     ///
     /// <para>Note what is NOT here, because that is the point of the package's shape:</para>
     /// <list type="bullet">
-    /// <item>No presenter, no model class, no dependency injection. The view exposes an
-    /// event per button and a method to set its content. Whatever drives it — an MVP
-    /// presenter, a plain method, a state machine — is your architecture, not the
-    /// package's.</item>
-    /// <item>No pub/sub bus. <see cref="Confirmed"/> and <see cref="Cancelled"/> are plain
-    /// C# events. A host with a signal bus forwards them to it in one line.</item>
+    /// <item>No view interface and no C# events on the view. Values reach the
+    /// elements through bindings and the buttons press commands on the
+    /// <see cref="NotificationPopupViewModel"/>.</item>
+    /// <item>No dependency injection and no navigator. The view is hosted by hand, so the
+    /// host calls <c>Bind</c> and <c>Unbind</c> itself; inside a screen flow the navigator
+    /// does it.</item>
     /// <item>No audio, no analytics, no logging. All three are host concerns and all three
     /// were dependencies in the framework this was extracted from.</item>
     /// </list>
     ///
     /// <para><b>The two button rows are toggled with <c>display</c>, not <c>visibility</c>.</b>
-    /// A hidden element still occupies its space in the layout, so the panel would keep a
-    /// gap the exact size of the row that is not showing. <c>display: none</c> takes it out
-    /// of layout, which is what the uGUI habit of calling <c>SetActive(false)</c> did.</para>
+    /// <c>ViewBindings.Visible</c> does exactly that: a hidden element still occupies its space
+    /// in the layout, so the panel would keep a gap the exact size of the row that is not
+    /// showing.</para>
     /// </remarks>
-    public sealed class NotificationPopupView : BaseUIToolkitView
+    public sealed class NotificationPopupView : BaseBindableView<NotificationPopupViewModel>
     {
-        /// <summary>Raised when the user accepts, from either button row.</summary>
-        public event Action Confirmed;
-
-        /// <summary>Raised when the user declines.</summary>
-        public event Action Cancelled;
-
         private readonly Label  title;
         private readonly Label  content;
         private readonly Button okButton;
@@ -72,45 +135,20 @@ namespace Cuvara.UIToolkit.Samples.NotificationPopup
             this.cancelButton   = this.Root.Q<Button>("btn-cancel");
             this.closeGroup     = this.Root.Q<VisualElement>("close-group");
             this.noticeGroup    = this.Root.Q<VisualElement>("notice-group");
-
-            this.okButton.clicked       += this.OnConfirmed;
-            this.okNoticeButton.clicked += this.OnConfirmed;
-            this.cancelButton.clicked   += this.OnCancelled;
         }
 
-        /// <summary>Sets the two texts and picks which button row is shown.</summary>
-        public void SetContent(string titleText, string contentText, NotificationType type)
+        protected override void OnBind(NotificationPopupViewModel viewModel, ViewBindings bindings)
         {
-            this.title.text   = titleText;
-            this.content.text = contentText;
+            bindings.Text(this.title, nameof(NotificationPopupViewModel.Title));
+            bindings.Text(this.content, nameof(NotificationPopupViewModel.Content));
 
-            SetDisplayed(this.closeGroup, type == NotificationType.Close);
-            SetDisplayed(this.noticeGroup, type == NotificationType.Option);
-        }
+            bindings.Visible(this.closeGroup, nameof(NotificationPopupViewModel.ShowsCloseRow));
+            bindings.Visible(this.noticeGroup, nameof(NotificationPopupViewModel.ShowsOptionRow));
 
-        /// <remarks>
-        /// Unhooking here rather than leaving it to garbage collection: a
-        /// <c>VisualElement</c> is plain managed memory, but <c>clicked</c> is a multicast
-        /// delegate holding a reference back to this view, and a view that is destroyed
-        /// while something still holds its root would otherwise keep responding.
-        /// </remarks>
-        protected override void OnDestroySelf()
-        {
-            this.okButton.clicked       -= this.OnConfirmed;
-            this.okNoticeButton.clicked -= this.OnConfirmed;
-            this.cancelButton.clicked   -= this.OnCancelled;
-
-            this.Confirmed = null;
-            this.Cancelled = null;
-        }
-
-        private void OnConfirmed() { this.Confirmed?.Invoke(); }
-
-        private void OnCancelled() { this.Cancelled?.Invoke(); }
-
-        private static void SetDisplayed(VisualElement element, bool displayed)
-        {
-            element.style.display = displayed ? DisplayStyle.Flex : DisplayStyle.None;
+            // Both OK buttons confirm; which one is on screen is the ViewModel's Type.
+            bindings.Command(this.okButton, viewModel.Confirm);
+            bindings.Command(this.okNoticeButton, viewModel.Confirm);
+            bindings.Command(this.cancelButton, viewModel.Cancel);
         }
     }
 }

@@ -7,7 +7,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
     using UnityEngine.UIElements;
     using global::VContainer;
 
-    /// <summary>Records what the widget shows as a toast, in place of the sample's overlay toast stack.</summary>
+    /// <summary>Records what the ViewModel shows as a toast, in place of the sample's overlay toast stack.</summary>
     public sealed class MatchmakingToastLog : ISocialToasts
     {
         private readonly List<string> shown = new();
@@ -18,10 +18,17 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
     }
 
     /// <summary>
-    /// Drives the real matchmaking dock widget of the hub through its buttons, over a fake matchmaking service
-    /// shaped like Netcode's IMatchmakingService. The fake completes synchronously, so each click is followed by
-    /// its result with no wait.
+    /// Drives the real matchmaking dock widget of the hub (<see cref="MatchmakingView"/> over
+    /// <see cref="MatchmakingViewModel"/>) through its buttons, over a fake matchmaking service shaped like Netcode's
+    /// IMatchmakingService.
     /// </summary>
+    /// <remarks>
+    /// The fake completes synchronously, so the ViewModel has its new state when a click or a raised service event
+    /// returns, and the class toggles and the buttons' <c>enabledSelf</c> (commands) follow at once. The status, timer
+    /// and button texts, the dropdown values and their <c>enabledSelf</c> cross data bindings, so each test settles
+    /// (<see cref="SocialHubTestHost.Settle"/>) before it reads them, and picks a mode through the dropdown before the
+    /// click that reads it. That is why these cases are <c>[UnityTest]</c>.
+    /// </remarks>
     public sealed class MatchmakingWidgetTests
     {
         private const string HiddenClass = "cuvara-social-mm--hidden";
@@ -81,8 +88,8 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             yield return null;
         }
 
-        [Test]
-        public void Widget_starts_idle_with_queue_enabled_and_cancel_hidden()
+        [UnityTest]
+        public IEnumerator Widget_starts_idle_with_queue_enabled_and_cancel_hidden()
         {
             Assert.AreEqual("Not in queue", this.Status.text);
             Assert.AreEqual("Queue", this.Primary.text);
@@ -92,12 +99,14 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             Assert.IsTrue(this.Timer.ClassListContains(HiddenClass), "The timer is hidden without a ticket.");
             Assert.AreEqual(FakeMatchmakingState.Idle, this.service.State);
             Assert.AreEqual(0, this.service.QueueCalls, "Booting the hub does not queue.");
+
+            yield break;
         }
 
-        [Test]
-        public void Start_queues_a_ticket_for_the_default_mode_and_shows_searching()
+        [UnityTest]
+        public IEnumerator Start_queues_a_ticket_for_the_default_mode_and_shows_searching()
         {
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual(1, this.service.QueueCalls, "One queue request reached the service.");
             CollectionAssert.AreEqual(new[] { DungeonContentId }, this.service.QueuedContentIds, "The first mode is the default content id.");
@@ -116,24 +125,27 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             CollectionAssert.IsEmpty(this.toasts.Shown, "A successful queue shows no toast.");
         }
 
-        [Test]
-        public void Start_sends_the_mode_picked_in_the_dropdown()
+        [UnityTest]
+        public IEnumerator Start_sends_the_mode_picked_in_the_dropdown()
         {
             this.Mode.index = 1;
 
-            SocialHubTestHost.Click(this.Primary);
+            // The pick reaches the ViewModel through the two-way binding, which the panel applies on its next update.
+            yield return SocialHubTestHost.Settle();
+
+            yield return SocialHubTestHost.Press(this.Primary);
 
             CollectionAssert.AreEqual(new[] { ArenaContentId }, this.service.QueuedContentIds);
             Assert.AreEqual(ArenaContentId, this.service.CurrentTicket.ContentId);
         }
 
-        [Test]
-        public void Cancel_returns_to_idle_and_the_service_sees_the_cancel()
+        [UnityTest]
+        public IEnumerator Cancel_returns_to_idle_and_the_service_sees_the_cancel()
         {
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
             Assert.AreEqual(FakeMatchmakingState.Queued, this.service.State, "Precondition: a ticket is held.");
 
-            SocialHubTestHost.Click(this.Cancel);
+            yield return SocialHubTestHost.Press(this.Cancel);
 
             Assert.AreEqual(1, this.service.CancelCalls, "One cancel request reached the service.");
             Assert.AreEqual(FakeMatchmakingState.Idle, this.service.State);
@@ -148,12 +160,14 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             CollectionAssert.IsEmpty(this.toasts.Shown, "The player's own cancel shows no toast.");
         }
 
-        [Test]
-        public void Match_found_shows_the_found_state_and_ok_returns_to_idle()
+        [UnityTest]
+        public IEnumerator Match_found_shows_the_found_state_and_ok_returns_to_idle()
         {
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             this.service.RaiseMatchFound("match-7");
+
+            yield return SocialHubTestHost.Settle();
 
             Assert.AreEqual("Match found. Match id: match-7", this.Status.text);
             Assert.IsTrue(this.Status.ClassListContains(OkClass), "A match reads as success.");
@@ -162,18 +176,20 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             Assert.IsTrue(this.Primary.enabledSelf);
             Assert.IsTrue(this.Cancel.ClassListContains(HiddenClass), "Nothing is left to cancel.");
 
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual("Not in queue", this.Status.text, "OK dismisses the match.");
             Assert.AreEqual("Queue", this.Primary.text);
         }
 
-        [Test]
-        public void Server_cancel_returns_to_a_queueable_state_and_shows_its_reason()
+        [UnityTest]
+        public IEnumerator Server_cancel_returns_to_a_queueable_state_and_shows_its_reason()
         {
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             this.service.RaiseMatchCancelled(FakeMatchCancelReasons.TicketGone);
+
+            yield return SocialHubTestHost.Settle();
 
             Assert.AreEqual(FakeMatchmakingState.Idle, this.service.State, "The service is idle after the cancel.");
             StringAssert.Contains(FakeMatchCancelReasons.TicketGone, this.Status.text, "The reason is shown.");
@@ -185,18 +201,20 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             Assert.AreEqual(1, this.toasts.Shown.Count, "One toast announces the cancel.");
             StringAssert.Contains(FakeMatchCancelReasons.TicketGone, this.toasts.Shown[0]);
 
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual(2, this.service.QueueCalls, "Queue again reaches the service.");
             Assert.AreEqual("Searching for a match...", this.Status.text);
         }
 
-        [Test]
-        public void Ticket_timeout_returns_to_a_queueable_state_with_a_timed_out_message()
+        [UnityTest]
+        public IEnumerator Ticket_timeout_returns_to_a_queueable_state_with_a_timed_out_message()
         {
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             this.service.RaiseTimeout(FakeMatchTimeoutReasons.Expired);
+
+            yield return SocialHubTestHost.Settle();
 
             Assert.AreEqual(FakeMatchmakingState.Idle, this.service.State, "The service is idle after the timeout.");
             Assert.IsNull(this.service.CurrentTicket);
@@ -207,19 +225,19 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             Assert.IsTrue(this.Primary.enabledSelf);
             CollectionAssert.AreEqual(new[] { "Matchmaking timed out. No match was found." }, this.toasts.Shown);
 
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual(2, this.service.QueueCalls, "Queue again reaches the service.");
             Assert.AreEqual("Searching for a match...", this.Status.text);
         }
 
-        [Test]
-        public void Refused_queue_shows_the_error_and_stays_idle()
+        [UnityTest]
+        public IEnumerator Refused_queue_shows_the_error_and_stays_idle()
         {
             const string Message = "only the party leader can queue";
             this.service.FailNextQueue(FakeMatchmakingErrorCode.Refused, Message);
 
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual(1, this.service.QueueCalls, "The request reached the service.");
             Assert.AreEqual(FakeMatchmakingState.Idle, this.service.State, "The service holds no ticket.");
@@ -233,7 +251,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             Assert.AreEqual("Queue", this.Primary.text);
             CollectionAssert.AreEqual(new[] { "Cannot queue: " + Message }, this.toasts.Shown, "Exactly one toast.");
 
-            SocialHubTestHost.Click(this.Primary);
+            yield return SocialHubTestHost.Press(this.Primary);
 
             Assert.AreEqual(FakeMatchmakingState.Queued, this.service.State, "The refusal was a one-off.");
             Assert.AreEqual("Searching for a match...", this.Status.text);

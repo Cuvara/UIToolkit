@@ -3,12 +3,12 @@ namespace Cuvara.UIToolkit.Samples.ScreenFlow
     using System;
     using System.Collections.Generic;
     using System.Text;
-    using System.Threading;
     using Cuvara.UIToolkit.Core;
     using Cuvara.UIToolkit.Flow;
     using Cuvara.UIToolkit.Managers;
     using Cuvara.UIToolkit.VContainer;
     using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
     using Cysharp.Threading.Tasks;
     using global::VContainer;
     using global::VContainer.Unity;
@@ -63,121 +63,130 @@ namespace Cuvara.UIToolkit.Samples.ScreenFlow
 
     #endregion
 
-    #region Screen 1 â€” the root
+    #region Screen 1 — the root
 
-    public interface IRootScreenView : IUIToolkitView
+    /// <summary>
+    /// The whole screen's behaviour. Note what is absent: no view reference, no event wiring,
+    /// no Dispose override, no UnregisterCallback, no CancellationTokenSource, no scope handling.
+    /// Actions are commands; navigation goes through <c>Nav</c>.
+    /// </summary>
+    public sealed class RootScreenViewModel : BaseScreenViewModel
     {
-        Button Push    { get; }
-        Button Modal   { get; }
-        Button Replace { get; }
+        public RootScreenViewModel()
+        {
+            // Get-only, created in the constructor: the view binds to these before
+            // OnInitializeAsync runs.
+            this.Push    = new UICommand(() => this.Nav.PushAsync<SecondScreenViewModel>().Forget());
+            this.Modal   = new UICommand(() => this.Nav.PushAsync<ConfirmPopupViewModel>().Forget());
+            this.Replace = new UICommand(() => this.Nav.ReplaceAsync<SecondScreenViewModel>().Forget());
+        }
+
+        public UICommand Push    { get; }
+        public UICommand Modal   { get; }
+        public UICommand Replace { get; }
     }
 
-    public sealed class RootScreenView : BaseUIToolkitView, IRootScreenView
+    /// <summary>Queries its elements once and declares what each one is bound to.</summary>
+    public sealed class RootScreenView : BaseBindableView<RootScreenViewModel>
     {
-        public Button Push    { get; }
-        public Button Modal   { get; }
-        public Button Replace { get; }
+        private readonly Button push;
+        private readonly Button modal;
+        private readonly Button replace;
 
         public RootScreenView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
 
-            this.Push    = this.Root.Q<Button>("btn-push");
-            this.Modal   = this.Root.Q<Button>("btn-modal");
-            this.Replace = this.Root.Q<Button>("btn-replace");
+            this.push    = this.Root.Q<Button>("btn-push");
+            this.modal   = this.Root.Q<Button>("btn-modal");
+            this.replace = this.Root.Q<Button>("btn-replace");
         }
-    }
 
-    /// <summary>
-    /// The whole screen. Note what is absent: no constructor parameters from the framework, no
-    /// Dispose override, no UnregisterCallback, no CancellationTokenSource, no scope handling.
-    /// </summary>
-    public sealed class RootScreenPresenter : BaseUIToolkitScreenPresenter<IRootScreenView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(RootScreenViewModel viewModel, ViewBindings bindings)
         {
-            // subs is a required parameter, so the thing that cleans these up is already in
-            // scope at the moment they are created. There is no overload without it.
-            subs.Clicked(this.View.Push, () => this.Nav.PushAsync<SecondScreenPresenter>().Forget());
-            subs.Clicked(this.View.Modal, () => this.Nav.PushAsync<ConfirmPopupPresenter>().Forget());
-            subs.Clicked(this.View.Replace, () => this.Nav.ReplaceAsync<SecondScreenPresenter>().Forget());
-
-            return UniTask.CompletedTask;
+            // Every binding goes through `bindings`, and the screen flow releases them all when
+            // the screen closes. There is no unsubscribe code to write.
+            bindings.Command(this.push, viewModel.Push);
+            bindings.Command(this.modal, viewModel.Modal);
+            bindings.Command(this.replace, viewModel.Replace);
         }
     }
 
     #endregion
 
-    #region Screen 2 â€” reached by Push, so suspend/resume is visible
+    #region Screen 2 — reached by Push, so suspend/resume is visible
 
-    public interface ISecondScreenView : IUIToolkitView
+    public sealed class SecondScreenViewModel : BaseScreenViewModel
     {
-        Button Push      { get; }
-        Button Modal     { get; }
-        Button Pop       { get; }
-        Button PopToRoot { get; }
+        public SecondScreenViewModel()
+        {
+            this.Push      = new UICommand(() => this.Nav.PushAsync<SecondScreenViewModel>().Forget());
+            this.Modal     = new UICommand(() => this.Nav.PushAsync<ConfirmPopupViewModel>().Forget());
+            this.Pop       = new UICommand(() => this.Nav.PopAsync().Forget());
+            this.PopToRoot = new UICommand(() => this.Nav.PopToRootAsync().Forget());
+        }
+
+        public UICommand Push      { get; }
+        public UICommand Modal     { get; }
+        public UICommand Pop       { get; }
+        public UICommand PopToRoot { get; }
     }
 
-    public sealed class SecondScreenView : BaseUIToolkitView, ISecondScreenView
+    public sealed class SecondScreenView : BaseBindableView<SecondScreenViewModel>
     {
-        public Button Push      { get; }
-        public Button Modal     { get; }
-        public Button Pop       { get; }
-        public Button PopToRoot { get; }
+        private readonly Button push;
+        private readonly Button modal;
+        private readonly Button pop;
+        private readonly Button popToRoot;
 
         public SecondScreenView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
 
-            this.Push      = this.Root.Q<Button>("btn-push");
-            this.Modal     = this.Root.Q<Button>("btn-modal");
-            this.Pop       = this.Root.Q<Button>("btn-pop");
-            this.PopToRoot = this.Root.Q<Button>("btn-pop-to-root");
+            this.push      = this.Root.Q<Button>("btn-push");
+            this.modal     = this.Root.Q<Button>("btn-modal");
+            this.pop       = this.Root.Q<Button>("btn-pop");
+            this.popToRoot = this.Root.Q<Button>("btn-pop-to-root");
         }
-    }
 
-    public sealed class SecondScreenPresenter : BaseUIToolkitScreenPresenter<ISecondScreenView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(SecondScreenViewModel viewModel, ViewBindings bindings)
         {
-            subs.Clicked(this.View.Push, () => this.Nav.PushAsync<SecondScreenPresenter>().Forget());
-            subs.Clicked(this.View.Modal, () => this.Nav.PushAsync<ConfirmPopupPresenter>().Forget());
-            subs.Clicked(this.View.Pop, () => this.Nav.PopAsync().Forget());
-            subs.Clicked(this.View.PopToRoot, () => this.Nav.PopToRootAsync().Forget());
-
-            return UniTask.CompletedTask;
+            bindings.Command(this.push, viewModel.Push);
+            bindings.Command(this.modal, viewModel.Modal);
+            bindings.Command(this.pop, viewModel.Pop);
+            bindings.Command(this.popToRoot, viewModel.PopToRoot);
         }
     }
 
     #endregion
 
-    #region Screen 3 â€” a modal that dims rather than suspends
+    #region Screen 3 — a modal that dims rather than suspends
 
-    public interface IConfirmPopupView : IUIToolkitView
+    /// <summary>Derives from the popup base, which is where <c>Close()</c> comes from.</summary>
+    public sealed class ConfirmPopupViewModel : BasePopupViewModel
     {
-        Button Close { get; }
+        public ConfirmPopupViewModel()
+        {
+            this.CloseCommand = new UICommand(this.Close);
+        }
+
+        public UICommand CloseCommand { get; }
     }
 
-    public sealed class ConfirmPopupView : BaseUIToolkitView, IConfirmPopupView
+    public sealed class ConfirmPopupView : BaseBindableView<ConfirmPopupViewModel>
     {
-        public Button Close { get; }
+        private readonly Button close;
 
         public ConfirmPopupView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
 
-            this.Close = this.Root.Q<Button>("btn-close");
+            this.close = this.Root.Q<Button>("btn-close");
         }
-    }
 
-    /// <summary>Derives from the popup base, which is where <c>Close()</c> comes from.</summary>
-    public sealed class ConfirmPopupPresenter : BaseUIToolkitPopupPresenter<IConfirmPopupView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(ConfirmPopupViewModel viewModel, ViewBindings bindings)
         {
-            subs.Clicked(this.View.Close, this.Close);
-
-            return UniTask.CompletedTask;
+            bindings.Command(this.close, viewModel.CloseCommand);
         }
     }
 
@@ -257,7 +266,7 @@ namespace Cuvara.UIToolkit.Samples.ScreenFlow
             // Try changing this to Consume or Raise and pressing Back at the root.
             this.navigator.RootBackPolicy = RootBackPolicy.NotHandled;
 
-            await this.navigator.PushAsync<RootScreenPresenter>();
+            await this.navigator.PushAsync<RootScreenViewModel>();
         }
 
         private async UniTask BuildHudAsync()

@@ -13,7 +13,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
     /// <summary>
     /// Boots the real Social Friends and Guilds sample (<see cref="SocialFriendsGuildsSampleBootstrap"/> and its
     /// scope) and exposes the UI it builds, so a test can replace the friends, guild or matchmaking source with a
-    /// fake and drive the hub through its elements.
+    /// fake and drive the hub (<see cref="SocialHubViewModel"/> and <see cref="SocialHubView"/>) through its elements.
     /// </summary>
     /// <remarks>
     /// <para>Extra installers run through <see cref="LifetimeScope.Enqueue(Action{IContainerBuilder})"/>, so they
@@ -24,6 +24,13 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
     ///
     /// <para>Usage from a <c>[UnitySetUp]</c>: <c>host = new SocialHubTestHost(installers); yield return
     /// host.WaitUntilReady();</c>. Call <see cref="Dispose"/> from <c>[UnityTearDown]</c>.</para>
+    ///
+    /// <para>The views bind to their ViewModels with UI Toolkit runtime data binding, and the package applies
+    /// bindings inside the panel's update loop, not synchronously. A value that crosses a binding (a label text, an
+    /// <c>enabledSelf</c> from <c>IsIdle</c>, a text field edit on its way to the ViewModel) therefore needs a few
+    /// frames: <see cref="WaitUntilReady"/> settles once at the end, <see cref="TypeInto"/> and <see cref="Press"/>
+    /// settle after the input, and a test calls <see cref="Settle"/> after anything a fake source raises on its own.
+    /// Class toggles and command <c>enabledSelf</c> follow the ViewModel immediately.</para>
     /// </remarks>
     public sealed class SocialHubTestHost : IDisposable
     {
@@ -31,6 +38,9 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
         public const string ActiveTabClass = "cuvara-social-tab--active";
 
         private const float DefaultTimeout = 5f;
+
+        /// <summary>Frames that let the panel apply pending data bindings in both directions.</summary>
+        public const int SettleFrames = 3;
 
         private GameObject host;
 
@@ -85,7 +95,10 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             }
         }
 
-        /// <summary>Waits until <see cref="IsReady"/>; fails the test with a clear message after <paramref name="timeoutSeconds"/>.</summary>
+        /// <summary>
+        /// Waits until <see cref="IsReady"/>, then settles the data bindings once; fails the test with a clear message
+        /// after <paramref name="timeoutSeconds"/>.
+        /// </summary>
         public IEnumerator WaitUntilReady(float timeoutSeconds = DefaultTimeout)
         {
             var deadline = Time.realtimeSinceStartup + timeoutSeconds;
@@ -93,6 +106,14 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             while (!this.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
 
             Assert.IsTrue(this.IsReady, $"The social hub did not open within {timeoutSeconds:0.#} s of booting the sample.");
+
+            yield return Settle();
+        }
+
+        /// <summary>Waits <see cref="SettleFrames"/> frames so the panel applies pending data bindings (ViewModel to view and back).</summary>
+        public static IEnumerator Settle()
+        {
+            for (var i = 0; i < SettleFrames; ++i) yield return null;
         }
 
         /// <summary>Waits until <paramref name="condition"/> holds; fails with <paramref name="what"/> after <paramref name="timeoutSeconds"/>.</summary>
@@ -128,6 +149,26 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             using var submit = NavigationSubmitEvent.GetPooled();
             submit.target = button;
             button.SendEvent(submit);
+        }
+
+        /// <summary>Activates <paramref name="button"/> with <see cref="Click"/>, then settles the data bindings.</summary>
+        public static IEnumerator Press(Button button)
+        {
+            Click(button);
+
+            yield return Settle();
+        }
+
+        /// <summary>
+        /// Sets a text field's value the way typing does and settles, so the two-way binding has written it to the
+        /// ViewModel before the next click reads it.
+        /// </summary>
+        public static IEnumerator TypeInto(TextField field, string text)
+        {
+            Assert.IsNotNull(field, "Cannot type into a missing field.");
+            field.value = text;
+
+            yield return Settle();
         }
 
         /// <summary>The element with this name under the hub root; fails the test when absent.</summary>

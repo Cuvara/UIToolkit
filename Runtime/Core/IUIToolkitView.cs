@@ -23,9 +23,9 @@ namespace Cuvara.UIToolkit.Core
     /// synchronous <c>CloneTree</c> before its constructor returns, so it is usable the
     /// instant it exists. The uGUI world needs such a flag because of the frame gap
     /// between <c>Instantiate</c> and <c>Awake</c>; there is no gap here.</item>
-    /// <item>No model, no presenter, no signal bus. Who owns a view and what it binds to
-    /// is the host's business. A host with presenters writes its presenter base against
-    /// this interface.</item>
+    /// <item>No model, no ViewModel, no signal bus. Who owns a view and what it binds to
+    /// is the host's business. <see cref="IBindableView"/> is the opt-in seam through which
+    /// the flow hands a view its ViewModel.</item>
     /// </list>
     ///
     /// <para>The three events are plain C# events rather than a pub/sub bus, for the same

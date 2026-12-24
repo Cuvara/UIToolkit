@@ -1,10 +1,11 @@
 # ECS HUD
 
 A health bar driven from a DOTS/ECS component, through the package's presentation bridge,
-without ECS ever touching UI Toolkit — and the package's **reference hybrid screen**: the
-View renders through runtime data binding (`Root.dataSource` + `SetBinding`) instead of
-imperative `Render` calls, behind the same `IView` interface MVP always had. The
-convention this implements is `Documentation~/HYBRID-DATA-BINDING.md`.
+without ECS ever touching UI Toolkit — and the package's **reference ECS -> UI screen** in
+MVVM form: the screen ViewModel (`VitalsHudViewModel`, a `BindableViewModel`) *is* the
+bridge's sink — it implements `IViewModelSink<VitalsViewModel>` directly, so the bridge
+pushes straight into it — and the View (`VitalsView`, a `BaseBindableView<VitalsHudViewModel>`) declares its
+bindings once. The convention this implements is `Documentation~/MVVM.md`.
 
 Requires `com.unity.entities`. Without it, `Cuvara.UIToolkit.Ecs` is not compiled and this
 sample will not build.
@@ -12,7 +13,7 @@ sample will not build.
 ## The layering, which is the whole point
 
 ```
-ECS world  ->  bridge (adapter)  ->  ViewModel  ->  Presenter  ->  View  ->  UXML
+ECS world  ->  bridge (adapter)  ->  screen ViewModel (the sink)  ->  View  ->  UXML
 ```
 
 | Layer | File | May know |
@@ -20,9 +21,8 @@ ECS world  ->  bridge (adapter)  ->  ViewModel  ->  Presenter  ->  View  ->  UXM
 | `PlayerVitals` | `EcsHudSample.cs` | nothing about UI |
 | `VitalsBridge` | `EcsHudSample.cs` | the component and the boundary ViewModel. **Not** `VisualElement` |
 | `VitalsViewModel` | `EcsHudSample.cs` | plain values only — the readonly struct that crosses from ECS |
-| `VitalsHudViewModel` | `EcsHudSample.cs` | plain notifying properties (`BindableViewModel`). **Not** `VisualElement`, not `DataBinding` |
-| `VitalsPresenter` | `EcsHudSample.cs` | `IVitalsView` and the bindable ViewModel. **Not** `UIDocument`, `VisualElement`, `DataBinding`, UXML or USS |
-| `VitalsView` | `EcsHudSample.cs` + `Generated/VitalsView.uxml.g.cs` | UI Toolkit — the only layer that does. Owns the bindings |
+| `VitalsHudViewModel` | `EcsHudSample.cs` | plain notifying properties (`BindableViewModel`) and `IViewModelSink<VitalsViewModel>`. **Not** `VisualElement`, not `DataBinding` |
+| `VitalsView` | `EcsHudSample.cs` + `Generated/VitalsView.uxml.g.cs` | UI Toolkit — the only layer that does. Owns the bindings (`OnBind`) |
 | `VitalsView.uxml` / `EcsHud.uss` | | structure and presentation, no logic, no `<Bindings>` |
 
 Two separate reasons enforce that shape, and it is worth keeping them apart because they
@@ -35,24 +35,24 @@ constrain different things:
   attribute, no unsafe cast and no `NativeContainer` changes that. This constrains *where the
   adapter runs*: `SystemBase`, main thread, `PresentationSystemGroup`, never `[BurstCompile]`.
 
-Satisfying one does not satisfy the other. Note that the hybrid retrofit changed neither:
-the bridge and the sink contract are exactly what they were when the View rendered
-imperatively — data binding is invisible above the View.
+Satisfying one does not satisfy the other. The bridge and the sink contract stay the same
+whatever the screen pattern is — data binding is invisible above the View.
 
-## What "hybrid" looks like here
+## What the MVVM shape looks like here
 
-- The sink (`VitalsPresenter`) writes two plain properties on `VitalsHudViewModel`. Its
-  `Set` guard means an identical push — the bridge's catch-up pass, say — raises nothing.
-- `VitalsView.Bind` runs **once**: assigns `Root.dataSource`, then `SetBinding` per
-  element, every path a `nameof`, every mode `BindingMode.ToTarget`. There is no `Render`
-  method; after `Bind`, changes flow through the binding system on notification.
+- The sink (`VitalsHudViewModel.Push`) writes two plain properties. Its `Set` guard means an
+  identical push — the bridge's catch-up pass, say — raises nothing.
+- `VitalsView.OnBind` runs **once per `Bind`**: `Text` for the caption and a one-way
+  `OneWay<float, StyleLength>` for the fill width, every path a `nameof`. There is no
+  `Render` method; changes flow through the binding system on notification.
 - The ViewModel **must notify** (that is what `BindableViewModel` is for): a data source
   that does not implement `INotifyBindablePropertyChanged` is version-polled by the
   binding system on every UI update — per-frame work the package contract forbids.
 - The fraction→width conversion is a converter on the binding, in the View, so
   `StyleLength` never leaks above the View.
-- Had this HUD buttons, their clicks would stay on `ScreenSubscriptions`. Binding carries
-  values toward the UI; it never carries commands.
+- The HUD is not hosted by the screen navigator, so `EcsHudBootstrap` calls
+  `view.Bind(viewModel)` and `view.Unbind()` itself. A navigator-hosted screen gets that
+  for free. Had this HUD buttons, they would bind to `UICommand`s with `Command`.
 
 `VitalsView.uxml` is enrolled in the UXML codegen: `Generated/VitalsView.uxml.g.cs` is
 the other half of the `partial` View — typed element properties resolved through
@@ -82,9 +82,9 @@ mechanism that could otherwise do per-frame work.
 
 The bootstrap wires everything longhand in `Start()` so the dependency order is readable
 without knowing a container. Production code should use a VContainer child scope per screen
-and let `scope.Dispose()` unhook the sink registration, the presenter and the view together —
-see the remarks on `EcsSinkRegistration`. A sink left registered keeps the Presenter alive,
-which keeps the ViewModel alive, which — through the panel's `dataSource` — keeps the
+and let `scope.Dispose()` unhook the sink registration, the ViewModel and the view together —
+see the remarks on `EcsSinkRegistration`. A sink left registered keeps the ViewModel alive,
+which — through the panel's `dataSource` — keeps the
 visual tree alive. That leak is silent.
 
 ## Copy it, do not reference it

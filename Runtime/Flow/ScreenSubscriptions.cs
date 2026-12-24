@@ -16,7 +16,7 @@ namespace Cuvara.UIToolkit.Flow
     /// scope and the scope disposes this. There is nothing for a screen author to remember and
     /// no override to forget.</para>
     ///
-    /// <para><b>It is handed to <c>OnBindAsync</c> as a required parameter</b> rather than exposed
+    /// <para><b>It is handed to <c>OnInitializeAsync</c> as a required parameter</b> rather than exposed
     /// as a property, which is the reason it cannot be skipped: there is no overload without it,
     /// so the thing you need in order to clean up is already in scope at the moment you create
     /// something needing cleanup.</para>
@@ -109,7 +109,7 @@ namespace Cuvara.UIToolkit.Flow
         /// <para>Under a <c>display:none</c> ancestor, descendants have no resolved layout —
         /// <c>resolvedStyle.width</c>, <c>element.layout</c>, <c>worldBound</c> are zero or
         /// stale until one layout pass after the ancestor shows. A screen that measures during
-        /// <c>OnBindAsync</c> measures nothing; this is the convenience that defers the
+        /// <c>OnInitializeAsync</c> measures nothing; this is the convenience that defers the
         /// measurement to the first real layout pass.</para>
         ///
         /// <para>If the subscriptions are disposed before the event fires, the callback never

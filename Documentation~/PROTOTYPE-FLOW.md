@@ -6,7 +6,7 @@ go back, wait, select in a list, scroll by drag. The runner was written for penp
 flow files from a Penpot prototype; it moved here in 0.9.0 ([PENPOT-BRIDGE-MOVE.md](PENPOT-BRIDGE-MOVE.md)). The runner knows
 nothing about Penpot or a game, and its assembly references nothing but UnityEngine.
 
-The runner is for prototypes, previews and tests. A game screen uses its own presenter (or the bridge's generated
+The runner is for prototypes, previews and tests. A game screen uses its own ViewModel (or the bridge's generated
 `<Screen>Bindings` class), not the runner.
 
 ## Using the runner

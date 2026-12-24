@@ -13,7 +13,7 @@ does not work, see [TROUBLESHOOTING-FIGMA.md](TROUBLESHOOTING-FIGMA.md). Upgradi
 [MIGRATION-0.8.md](MIGRATION-0.8.md).
 
 A complete, runnable example is the **Figma Import** sample (`Samples~/FigmaImport`, import it
-from the Package Manager): an imported screen with a View and Presenter, the theme fed by Figma
+from the Package Manager): an imported screen with a bound View and its ViewModel, the theme fed by Figma
 tokens through a bridge, and a light/dark switch. It runs without the connector. A real import
 in a throwaway project, step by step: [FIGMA-REAL-IMPORT.md](FIGMA-REAL-IMPORT.md).
 
@@ -92,7 +92,7 @@ Assets/
     Rpg/
       UI/FigmaProfile.asset  connector folder Assets/Figma/RpgHud, prefix "rpg"
       UI/Theme/cuvara-theme-bridge.uss
-      UI/Screens/            generated views and presenters
+      UI/Screens/            generated views and ViewModels
     Shop/
       UI/FigmaProfile.asset  connector folder Assets/Figma/ShopUi, prefix "shop"
       UI/Theme/cuvara-theme-bridge.uss
@@ -210,10 +210,10 @@ profile logs one Console line; a line with errors or warnings is a warning, neve
 - **New UXML** (default): unchanged. Writes the C#, a new `.uxml`, a `.uss` (not for items)
   and a test skeleton.
 - **Existing UXML (e.g. Figma import)**: pick the imported `.uxml`. The wizard writes the C#
-  (view, view interface, presenter, and model when chosen) and the test skeleton only. It
+  (ViewModel, bound view, and model when chosen) and the test skeleton only. It
   writes **no** `.uxml` and **no** `.uss`. The view declares `public const string AssetKey`,
   defaulting to the UXML file name; register it with
-  `builder.RegisterScreen<ShopPresenter, ShopView>(ShopView.AssetKey)` (or `RegisterPopup`) and
+  `builder.RegisterScreen<ShopViewModel, ShopView>(ShopView.AssetKey)` (or `RegisterPopup`) and
   make your `IVisualTreeAssetLoader` resolve that key to the imported UXML.
 
 The generated view queries no element: a Figma import names none (see the limitations).

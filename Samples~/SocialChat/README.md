@@ -1,13 +1,13 @@
 # Social Chat
 
-A chat panel built on the package's screen/presenter pattern, running against an in-sample fake chat
+A chat panel built on the package's MVVM pattern (`BaseScreenViewModel` plus a bindable view), running against an in-sample fake chat
 source. It has no dependency on Netcode, Nakama or Shared.GameLogic, so it imports and runs in any
 project that has the package, UniTask and VContainer.
 
 What it shows:
 
 - four channel tabs (Zone, Party, Guild, Whisper), each with an unread badge while you are on another tab
-- a message list (`UIToolkitListAdapter` over a `ListView`) with sender, time and text per line
+- a message list (`BindableList` of row ViewModels bound to a `ListView` with `b.List`) with sender, time and text per line
 - a text input with a live counter against the 200 UTF-16 code unit limit, and a Send button
 - three feedback states: rate-limited, filtered and too long
 - light and dark themes, switched from a button in the header
@@ -44,8 +44,9 @@ Other things to try:
 | File | Role |
 |---|---|
 | `SocialChatSampleBootstrap.cs` | The MonoBehaviour you add to a GameObject. Creates the panel, the document and the scope. |
-| `SocialChatSampleScope.cs` | `LifetimeScope`: `RegisterUIToolkit`, `RegisterScreenFlow`, the source, `RegisterScreen`. Also the entry point that opens the screen. |
-| `SocialChatScreen.cs` | View (`SocialChatView`), presenter (`SocialChatPresenter`) and the message row view/presenter. |
+| `SocialChatSampleScope.cs` | `LifetimeScope`: `RegisterUIToolkit`, `RegisterScreenFlow`, the source, `RegisterScreen<SocialChatViewModel, SocialChatView>`. Also the entry point that opens the screen. |
+| `SocialChatViewModel.cs` | `SocialChatViewModel` (all state and rules), `ChatTabViewModel`, `ChatLineViewModel` (one row). No UI Toolkit elements. |
+| `SocialChatScreen.cs` | `SocialChatView` (`BaseBindableView`) and `ChatLineView` (`BaseBindableItemView`): element queries and bindings only. |
 | `ChatModel.cs` | `IChatSource`, `ChatMessage`, `ChatSendResult`, `ChatLimits`. The only contract the screen knows. |
 | `FakeChatSource.cs` | The in-memory source: history, timed incoming messages, filter and rate limit. |
 | `ChatWordFilter.cs`, `SlidingWindowRateLimiter.cs` | The two rules the fake source applies. Plain C#, no Unity types. |
@@ -53,8 +54,10 @@ Other things to try:
 | `SocialChatAssets.cs` | The `Resources` keys, and the `IVisualTreeAssetLoader` that reads them. |
 | `Resources/SocialChat/` | `SocialChatScreen.uxml`/`.uss`, `ChatLine.uxml`, `SocialChatRoot.uxml`, `SocialChatTheme.tss`, `SocialChatLight.uss`, `SocialChatDark.uss`. |
 
-The presenter hooks everything up through `ScreenSubscriptions` (clicks, events, the source subscription, the list
-adapter), so closing the screen releases all of it and the presenter has no `Dispose`.
+The ViewModel never touches a view. The view declares its bindings in `OnBind` (values one way, the input and peer
+fields two way with `b.Value`, Send and the demo buttons as commands) and the navigator binds and unbinds it. The
+ViewModel releases its source subscription through `ScreenSubscriptions`, and the cooldown loop stops with the
+screen's `Lifetime`, so there is no `Dispose`.
 
 ### Theming
 
@@ -85,7 +88,7 @@ public interface IChatSource
    masked message when the backend masked text.
 
 `Send` is synchronous here to keep the sample small. A network source usually answers later: return from `Send`
-immediately, deliver the outcome through your own callback, and adapt the presenter's `Submit` to await it.
+immediately, deliver the outcome through your own callback, and adapt the ViewModel's `Submit` to await it.
 
 The 200 limit is `ChatLimits.MaxMessageLength`, counted in UTF-16 code units (`string.Length`). Keep it equal to the
 limit your backend enforces; the screen refuses longer text before calling the source.
@@ -98,7 +101,11 @@ They import with the sample and need no extra setup.
 They boot the real screen through `SocialChatSampleBootstrap` and replace `FakeChatSource` with an adapter
 (`FakeSocialChatSource`) over a fake social chat service (`FakeSocialChatService`). The service copies the shape of
 a chat client API (channel ids, a `MessageReceived` event, an async send that throws an error with a code); it
-references no other package. The tests cover:
+references no other package. They drive the real `SocialChatViewModel` through its `SocialChatView`: a click on a
+tab element, a submit on the Send button, a value typed into the input and peer fields, and a read of the message
+list's `ChatLineViewModel` rows. ViewModel commands, the list and USS class toggles apply at once; label text,
+field values and the input's enabled state are `DataBinding`s that the panel applies in its update loop, so the
+tests are `[UnityTest]`s that yield a few frames before they read those. The tests cover:
 
 - each of the Zone, Party, Guild and Whisper tabs shows the messages of its own channel only, and a message on a
   hidden tab raises that tab's badge;

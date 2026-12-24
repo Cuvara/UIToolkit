@@ -11,7 +11,7 @@ namespace Cuvara.UIToolkit.Prototype
     /// Plays a Penpot prototype from the generated screens: loads screens by name, wires clicks / hover / delays from
     /// <c>&lt;Screen&gt;.flow.json</c>, implements navigate, overlays (stacked, with scrim, close on outside click), close
     /// and back history, drag scrolling, and single selection in lists. It knows nothing about the game and depends on
-    /// nothing but UI Toolkit. A game's Presenters normally use the generated <c>&lt;Screen&gt;.bindings.g.cs</c> instead.
+    /// nothing but UI Toolkit. A game's screens normally use the generated <c>&lt;Screen&gt;.bindings.g.cs</c> instead.
     ///
     /// The runner owns the UIDocument's tree. Its PanelSettings come from <see cref="PanelSettingsAsset"/> (a serialized
     /// reference) or, when none is assigned and the document has none, from a created instance

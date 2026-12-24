@@ -1,6 +1,6 @@
 # Social Friends and Guilds
 
-A social hub built on the package's screen/presenter pattern, running against in-sample fake backends. It has no
+A social hub built on the package's MVVM pattern (a `BaseScreenViewModel` hub, one ViewModel per panel and bound views), running against in-sample fake backends. It has no
 dependency on Netcode, Nakama or Shared.GameLogic, so it imports and runs in any project that has the package,
 UniTask and VContainer.
 
@@ -92,17 +92,18 @@ Cancel a ticket that matched or timed out first and the cancel is refused ("tick
 |---|---|
 | `SocialFriendsGuildsSampleBootstrap.cs` | The MonoBehaviour you add to a GameObject. Creates the panel, the document and the scope. |
 | `SocialFriendsGuildsSampleScope.cs` | `LifetimeScope`: `RegisterUIToolkit`, `RegisterScreenFlow`, the three features, `RegisterScreen`. Also the entry point that opens the hub, and the toast host. |
-| `SocialPanels.cs` | The `ISocialPanel` contract (`Title`, `Order`, `Slot`, `UxmlKey`, `Attach`, `Dispose`), `SocialPanelSlot` (`Tab` or `Dock`), `SocialIdentity` and `ISocialToasts`. |
-| `SocialHubScreen.cs` | The hub view and presenter: header, tab strip, content area and dock. It builds the tabs from every registered `ISocialPanel`. |
-| `Friends/` | `FriendsModel.cs` (`IFriendsSource`), `FakeFriendsSource.cs`, `FriendsPanel.cs`, `FriendsFeature.cs`, UXML and USS. |
-| `Guild/` | `GuildModel.cs` (`IGuildSource`), `GuildPermissions.cs`, `FakeGuildSource.cs`, `GuildPanel.cs`, `GuildFeature.cs`, UXML and USS. |
-| `Matchmaking/` | `MatchmakingModel.cs` (`IMatchmakingSource`), `FakeMatchmakingSource.cs`, `MatchmakingWidget.cs`, `MatchmakingFeature.cs`, UXML and USS. |
+| `SocialPanels.cs` | `SocialIdentity`, `ISocialToasts` and `ISocialConfirm`: how a ViewModel reaches the player without touching a view. |
+| `SocialHubScreen.cs` | `SocialHubViewModel` (selected tab, theme toggle, the three panel ViewModels) and `SocialHubView`, which hosts the three panel views and binds each to its ViewModel. |
+| `Friends/` | `FriendsModel.cs` (`IFriendsSource`), `FakeFriendsSource.cs`, `FriendsPanelViewModel.cs`, `FriendsPanel.cs` (`FriendsPanelView`), `FriendsFeature.cs`, UXML and USS. |
+| `Guild/` | `GuildModel.cs` (`IGuildSource`), `GuildPermissions.cs`, `FakeGuildSource.cs`, `GuildPanelViewModel.cs`, `GuildPanel.cs` (`GuildPanelView`), `GuildFeature.cs`, UXML and USS. |
+| `Matchmaking/` | `MatchmakingModel.cs` (`IMatchmakingSource`), `FakeMatchmakingSource.cs`, `MatchmakingViewModel.cs`, `MatchmakingWidget.cs` (`MatchmakingView`), `MatchmakingFeature.cs`, UXML and USS. |
 | `SocialFriendsGuildsThemeSwitcher.cs` | Swaps the light and dark mode sheets through `ICuvaraThemeService`. |
 | `SocialFriendsGuildsAssets.cs` | The `Resources` keys, and the `IVisualTreeAssetLoader` that reads them. |
 | `Resources/SocialFriendsGuilds/` | `SocialHub.uxml`/`.uss`, `SocialFriendsGuildsRoot.uxml`, `SocialFriendsGuildsTheme.tss`, `SocialFriendsGuildsLight.uss`, `SocialFriendsGuildsDark.uss`. |
 
-Each feature is independent: `FriendsFeature`, `GuildFeature` and `MatchmakingFeature` each register their source and
-their `ISocialPanel`. Delete one feature folder and its `Register` line and the hub still runs.
+Each feature registers its source and its scoped panel ViewModel (`FriendsFeature`, `GuildFeature`, `MatchmakingFeature`).
+The hub ViewModel takes the three panel ViewModels, so removing a feature means removing its ViewModel from the hub's
+constructor and its view from `SocialHubView`.
 
 ### Theming
 
@@ -112,7 +113,7 @@ third mode by adding a third sheet with the same tokens.
 
 ## Replacing the fakes with a real backend
 
-Each panel depends on one interface. Replace the fake in its feature's `Register` method:
+Each panel ViewModel depends on one interface. Replace the fake in its feature's `Register` method:
 
 | Panel | Interface | Fake | Line to change |
 |---|---|---|---|
@@ -134,7 +135,10 @@ outcome dropdown from `MatchmakingWidget.uxml`. Keep `GuildPermissions` and keep
 The sample ships 26 PlayMode tests in `Tests/`, in their own assembly,
 `Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests`. They import with the sample and need no extra setup.
 
-They boot the real hub through `SocialFriendsGuildsSampleBootstrap` and replace each fake source with an adapter over a
-fake social service shaped like Netcode's client API (friends, guild, matchmaking). They reference no other package.
+They boot the real hub through `SocialFriendsGuildsSampleBootstrap`, so the hub ViewModel and view (`SocialHubViewModel`,
+`SocialHubView`), the panel ViewModels (`FriendsPanelViewModel`, `GuildPanelViewModel`, `MatchmakingViewModel`) and
+their views run for real. Each test replaces a fake source with an adapter over a fake social service shaped like
+Netcode's client API (friends, guild, matchmaking) and drives the views through their elements; values that cross a
+data binding are read after a few frames. They reference no other package.
 Run them from **Window > General > Test Runner > PlayMode**. The list of cases, the boot host, the fakes and the
 adapter limits are in [SOCIAL-FRIENDS-GUILDS-SAMPLE.md](../../Documentation~/SOCIAL-FRIENDS-GUILDS-SAMPLE.md#sample-tests).

@@ -145,7 +145,7 @@ jobs:
   # Be precise about what this job proves. The Compile step proves every sample
   # compiles; it does not run anything, so it would not have caught that throw. The
   # PlayMode step then runs the tests a sample ships in Samples~/<name>/Tests/ (only
-  # samples that have such an assembly; today that is SocialChat), and the guard step
+  # samples that have such an assembly; today SocialChat and SocialFriendsGuilds), and the guard step
   # fails the job when a discovered sample test assembly is missing from the results,
   # executed zero tests, or had a failing test. A sample WITHOUT a Tests/ assembly is
   # still only compiled: no sample scene is played, and no sample's runtime behaviour

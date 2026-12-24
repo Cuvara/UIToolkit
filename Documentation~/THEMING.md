@@ -146,8 +146,8 @@ replaces it; a replacement base must include the component rules. Prefer overrid
   - `themeOverrides` (per-game sheets, in order);
   - `themeModeSheet` (initial mode).
 
-`RegisterUIToolkit()` registers `ICuvaraThemeService` as that same instance, so a presenter can
-inject it and switch modes.
+`RegisterUIToolkit()` registers `ICuvaraThemeService` as that same instance, so a ViewModel (or any
+service) can inject it and switch modes.
 
 ## Overriding from a game: the bridge sheet
 
@@ -222,7 +222,7 @@ attachment.Dispose();                                // when the screen closes
 - With **no current mode** (none set yet, or after `SetModeSheet(null)`), the service has no
   opinion: attached screens keep the mode sheet they link at that moment. So
   `SetModeSheet(null)` clears the mode from the roots but leaves screens on their last mode.
-- Dispose the attachment when the screen closes (in a presenter, `subs.Add(theme.AttachScreen(View.Root))`).
+- Dispose the attachment when the screen closes (in a bound view, `b.Add(theme.AttachScreen(this.Root))` in `OnBind`; it is released when the view unbinds).
   Disposing stops tracking; it does not change the screen's sheets.
 
 The Figma Import sample (`Samples~/FigmaImport`, `FigmaModeSwitcher.cs`) shows the pattern.

@@ -32,12 +32,17 @@ namespace Cuvara.UIToolkit.Editor
     /// <see cref="SelectUxmlTemplate"/>, <see cref="SelectUssTemplate"/> and
     /// <see cref="SelectTestTemplate"/>, substitutes placeholders, and writes the result.</para>
     ///
+    /// <para><b>MVVM since 0.12:</b> a screen is a ViewModel (<c>BaseScreenViewModel</c> /
+    /// <c>BasePopupViewModel</c>) plus a <c>BaseBindableView&lt;TViewModel&gt;</c>; an item is a
+    /// row ViewModel plus a <c>BaseBindableItemView&lt;TItem&gt;</c>. Nothing else is
+    /// generated for the code side (<c>Documentation~/MVVM.md</c>).</para>
+    ///
     /// <para><b>What changed from the frozen GameFoundation wizard:</b></para>
     /// <list type="bullet">
-    /// <item>No <c>SignalBus</c>, <c>ILoggerManager</c> — parameterless presenter ctor.</item>
+    /// <item>No <c>SignalBus</c>, <c>ILoggerManager</c> — parameterless ViewModel ctor.</item>
     /// <item>No <c>[Preserve]</c> — generic registration, no reflective construction.</item>
     /// <item>No <c>[ScreenInfo]</c> / <c>[PopupInfo]</c> — <c>RegisterScreen&lt;,&gt;</c>.</item>
-    /// <item>No <c>ISurfaceScreenView</c> — direct <c>IUIToolkitView</c>.</item>
+    /// <item>No <c>ISurfaceScreenView</c> — the view binds to its ViewModel.</item>
     /// <item>No <c>Dispose</c> override — <c>ScreenSubscriptions</c> handles cleanup.</item>
     /// <item><c>Require&lt;T&gt;</c> instead of <c>Q&lt;T&gt;</c>.</item>
     /// <item>Generates a <c>.uss</c> and a test skeleton.</item>
@@ -59,196 +64,171 @@ namespace Cuvara.UIToolkit.Editor
 
         #region C# templates
 
-        private const string SCREEN_MODEL_TEMPLATE =
+        // Shared parts. A screen is a ViewModel (state + commands) and a View that binds to it;
+        // a popup adds a close command. Assembled from parts so the four combinations cannot
+        // drift apart.
+
+        private const string SCREEN_USINGS =
             @"namespace X_NAMESPACE
 {
     using System.Threading;
-    using Cuvara.UIToolkit.Core;
     using Cuvara.UIToolkit.Flow;
     using Cuvara.UIToolkit.Utilities;
     using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
     using Cysharp.Threading.Tasks;
+    using Unity.Properties;
     using UnityEngine.UIElements;
 
-    public sealed class X_NAMEModel
+";
+
+        private const string MODEL_CLASS =
+            @"    public sealed class X_NAMEModel
     {
     }
 
-    public interface IX_NAMEView : IUIToolkitView
-    {
-        Label Title { get; }
+";
+
+        private const string TITLE_PROPERTY =
+            @"        private string title = ""X_NAME"";
+
+        [CreateProperty]
+        public string Title
+        {
+            get => this.title;
+            set => this.Set(ref this.title, value);
+        }
+";
+
+        private const string INIT_MODEL =
+            @"
+        protected override UniTask OnInitializeAsync(X_NAMEModel model, ScreenSubscriptions subs, CancellationToken ct)
+        {
+            return UniTask.CompletedTask;
+        }
     }
 
-    public sealed class X_NAMEView : BaseUIToolkitView, IX_NAMEView
+";
+
+        private const string INIT_NO_MODEL =
+            @"
+        protected override UniTask OnInitializeAsync(ScreenSubscriptions subs, CancellationToken ct)
+        {
+            return UniTask.CompletedTask;
+        }
+    }
+
+";
+
+        private const string SCREEN_VIEW =
+            @"    public sealed class X_NAMEView : BaseBindableView<X_NAMEViewModel>
     {
-        public Label Title { get; }
+        private readonly Label title;
 
         public X_NAMEView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
-            this.Title = this.Root.Require<Label>(""title"");
+            this.title = this.Root.Require<Label>(""title"");
         }
-    }
 
-    public sealed class X_NAMEPresenter : BaseUIToolkitScreenPresenter<IX_NAMEView, X_NAMEModel>
-    {
-        protected override UniTask OnBindAsync(X_NAMEModel model, ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(X_NAMEViewModel vm, ViewBindings b)
         {
-            return UniTask.CompletedTask;
+            b.Text(this.title, nameof(X_NAMEViewModel.Title));
         }
     }
 }
 ";
 
-        private const string SCREEN_NO_MODEL_TEMPLATE =
-            @"namespace X_NAMESPACE
-{
-    using System.Threading;
-    using Cuvara.UIToolkit.Core;
-    using Cuvara.UIToolkit.Flow;
-    using Cuvara.UIToolkit.Utilities;
-    using Cuvara.UIToolkit.View;
-    using Cysharp.Threading.Tasks;
-    using UnityEngine.UIElements;
-
-    public interface IX_NAMEView : IUIToolkitView
+        private const string POPUP_VIEW =
+            @"    public sealed class X_NAMEView : BaseBindableView<X_NAMEViewModel>
     {
-        Label Title { get; }
-    }
-
-    public sealed class X_NAMEView : BaseUIToolkitView, IX_NAMEView
-    {
-        public Label Title { get; }
+        private readonly Label  title;
+        private readonly Button close;
 
         public X_NAMEView(VisualTreeAsset asset) : base(asset)
         {
             this.StretchToParent();
-            this.Title = this.Root.Require<Label>(""title"");
+            this.title = this.Root.Require<Label>(""title"");
+            this.close = this.Root.Require<Button>(""btn-close"");
         }
-    }
 
-    public sealed class X_NAMEPresenter : BaseUIToolkitScreenPresenter<IX_NAMEView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(X_NAMEViewModel vm, ViewBindings b)
         {
-            return UniTask.CompletedTask;
+            b.Text(this.title, nameof(X_NAMEViewModel.Title));
+            b.Command(this.close, vm.CloseCommand);
         }
     }
 }
 ";
 
-        private const string POPUP_MODEL_TEMPLATE =
-            @"namespace X_NAMESPACE
-{
-    using System.Threading;
-    using Cuvara.UIToolkit.Core;
-    using Cuvara.UIToolkit.Flow;
-    using Cuvara.UIToolkit.Utilities;
-    using Cuvara.UIToolkit.View;
-    using Cysharp.Threading.Tasks;
-    using UnityEngine.UIElements;
-
-    public sealed class X_NAMEModel
+        private const string SCREEN_VM_HEAD =
+            @"    // Register with builder.RegisterScreen<X_NAMEViewModel, X_NAMEView>(key).
+    public sealed class X_NAMEViewModel : BaseScreenViewModelX_MODEL_ARG
     {
-    }
-
-    public interface IX_NAMEView : IUIToolkitView
-    {
-        Label  Title { get; }
-        Button Close { get; }
-    }
-
-    public sealed class X_NAMEView : BaseUIToolkitView, IX_NAMEView
-    {
-        public Label  Title { get; }
-        public Button Close { get; }
-
-        public X_NAMEView(VisualTreeAsset asset) : base(asset)
-        {
-            this.StretchToParent();
-            this.Title = this.Root.Require<Label>(""title"");
-            this.Close = this.Root.Require<Button>(""btn-close"");
-        }
-    }
-
-    public sealed class X_NAMEPresenter : BaseUIToolkitPopupPresenter<IX_NAMEView, X_NAMEModel>
-    {
-        protected override UniTask OnBindAsync(X_NAMEModel model, ScreenSubscriptions subs, CancellationToken ct)
-        {
-            subs.Clicked(this.View.Close, this.Close);
-
-            return UniTask.CompletedTask;
-        }
-    }
-}
 ";
 
-        private const string POPUP_NO_MODEL_TEMPLATE =
-            @"namespace X_NAMESPACE
-{
-    using System.Threading;
-    using Cuvara.UIToolkit.Core;
-    using Cuvara.UIToolkit.Flow;
-    using Cuvara.UIToolkit.Utilities;
-    using Cuvara.UIToolkit.View;
-    using Cysharp.Threading.Tasks;
-    using UnityEngine.UIElements;
-
-    public interface IX_NAMEView : IUIToolkitView
+        private const string POPUP_VM_HEAD =
+            @"    // Register with builder.RegisterPopup<X_NAMEViewModel, X_NAMEView>(key).
+    public sealed class X_NAMEViewModel : BasePopupViewModelX_MODEL_ARG
     {
-        Label  Title { get; }
-        Button Close { get; }
-    }
-
-    public sealed class X_NAMEView : BaseUIToolkitView, IX_NAMEView
-    {
-        public Label  Title { get; }
-        public Button Close { get; }
-
-        public X_NAMEView(VisualTreeAsset asset) : base(asset)
+        public X_NAMEViewModel()
         {
-            this.StretchToParent();
-            this.Title = this.Root.Require<Label>(""title"");
-            this.Close = this.Root.Require<Button>(""btn-close"");
+            this.CloseCommand = new UICommand(this.Close);
         }
-    }
 
-    public sealed class X_NAMEPresenter : BaseUIToolkitPopupPresenter<IX_NAMEView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
-        {
-            subs.Clicked(this.View.Close, this.Close);
+        public UICommand CloseCommand { get; }
 
-            return UniTask.CompletedTask;
-        }
-    }
-}
 ";
+
+        private static readonly string SCREEN_MODEL_TEMPLATE =
+            SCREEN_USINGS + MODEL_CLASS + SCREEN_VM_HEAD.Replace("X_MODEL_ARG", "<X_NAMEModel>") + TITLE_PROPERTY + INIT_MODEL + SCREEN_VIEW;
+
+        private static readonly string SCREEN_NO_MODEL_TEMPLATE =
+            SCREEN_USINGS + SCREEN_VM_HEAD.Replace("X_MODEL_ARG", string.Empty) + TITLE_PROPERTY + INIT_NO_MODEL + SCREEN_VIEW;
+
+        private static readonly string POPUP_MODEL_TEMPLATE =
+            SCREEN_USINGS + MODEL_CLASS + POPUP_VM_HEAD.Replace("X_MODEL_ARG", "<X_NAMEModel>") + TITLE_PROPERTY + INIT_MODEL + POPUP_VIEW;
+
+        private static readonly string POPUP_NO_MODEL_TEMPLATE =
+            SCREEN_USINGS + POPUP_VM_HEAD.Replace("X_MODEL_ARG", string.Empty) + TITLE_PROPERTY + INIT_NO_MODEL + POPUP_VIEW;
 
         private const string ITEM_TEMPLATE =
             @"namespace X_NAMESPACE
 {
     using Cuvara.UIToolkit.Collections;
     using Cuvara.UIToolkit.Utilities;
+    using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
+    using Unity.Properties;
     using UnityEngine.UIElements;
 
-    public sealed class X_NAMEModel
+    // One row. Expose a BindableList<X_NAMEItemViewModel> on the screen ViewModel.
+    public sealed class X_NAMEItemViewModel : BindableViewModel
     {
-    }
+        private string title = ""X_NAME"";
 
-    public sealed class X_NAMEView : BaseUIToolkitItemView
-    {
-        public Label Title { get; }
-
-        public X_NAMEView(VisualElement root) : base(root)
+        [CreateProperty]
+        public string Title
         {
-            this.Title = this.Root.Require<Label>(""title"");
+            get => this.title;
+            set => this.Set(ref this.title, value);
         }
     }
 
-    public sealed class X_NAMEPresenter : BaseUIToolkitItemPresenter<X_NAMEView, X_NAMEModel>
+    // Shown by the screen view: b.List(listView, vm.Items, () => new X_NAMEView(rowAsset.CloneTree())).
+    public sealed class X_NAMEView : BaseBindableItemView<X_NAMEItemViewModel>
     {
-        public override void BindData(X_NAMEModel param) { }
+        private readonly Label title;
+
+        public X_NAMEView(VisualElement root) : base(root)
+        {
+            this.title = this.Root.Require<Label>(""title"");
+        }
+
+        protected override void OnBind(ViewBindings b)
+        {
+            b.Text(this.title, nameof(X_NAMEItemViewModel.Title));
+        }
     }
 }
 ";
@@ -259,36 +239,11 @@ namespace Cuvara.UIToolkit.Editor
 
         // An existing UXML (a Figma import in particular) promises no element names: the
         // connector never emits layer names as name attributes. So these views query nothing
-        // and say how to add queries instead. Assembled from parts, because the screen and the
-        // popup share the same view and differ only in the presenter.
-
-        private const string EXISTING_USINGS =
-            @"namespace X_NAMESPACE
-{
-    using System.Threading;
-    using Cuvara.UIToolkit.Core;
-    using Cuvara.UIToolkit.Flow;
-    using Cuvara.UIToolkit.Utilities;
-    using Cuvara.UIToolkit.View;
-    using Cysharp.Threading.Tasks;
-    using UnityEngine.UIElements;
-
-";
-
-        private const string EXISTING_MODEL =
-            @"    public sealed class X_NAMEModel
-    {
-    }
-
-";
+        // and say how to add queries instead.
 
         private const string EXISTING_VIEW =
-            @"    public interface IX_NAMEView : IUIToolkitView
-    {
-    }
-
-    // Built from the existing UXML X_UXML_PATH.
-    public sealed class X_NAMEView : BaseUIToolkitView, IX_NAMEView
+            @"    // Built from the existing UXML X_UXML_PATH.
+    public sealed class X_NAMEView : BaseBindableView<X_NAMEViewModel>
     {
         /// <summary>The key the host's IVisualTreeAssetLoader resolves to this view's UXML.</summary>
         public const string AssetKey = ""X_ASSET_KEY"";
@@ -301,75 +256,75 @@ namespace Cuvara.UIToolkit.Editor
             // you. Query what the screen needs with this.Root.Require<T>(""name"") once the
             // elements carry names, or enrol the UXML for typed bindings.
         }
-    }
-";
 
-        private const string EXISTING_SCREEN_MODEL_PRESENTER =
-            @"
-    // Register with builder.RegisterScreen<X_NAMEPresenter, X_NAMEView>(X_NAMEView.AssetKey).
-    public sealed class X_NAMEPresenter : BaseUIToolkitScreenPresenter<IX_NAMEView, X_NAMEModel>
-    {
-        protected override UniTask OnBindAsync(X_NAMEModel model, ScreenSubscriptions subs, CancellationToken ct)
+        protected override void OnBind(X_NAMEViewModel vm, ViewBindings b)
         {
-            return UniTask.CompletedTask;
+            // Bind the queried elements here, e.g. b.Text(label, nameof(X_NAMEViewModel.Title)).
         }
     }
 }
 ";
 
-        private const string EXISTING_SCREEN_NO_MODEL_PRESENTER =
-            @"
-    // Register with builder.RegisterScreen<X_NAMEPresenter, X_NAMEView>(X_NAMEView.AssetKey).
-    public sealed class X_NAMEPresenter : BaseUIToolkitScreenPresenter<IX_NAMEView>
+        private const string EXISTING_POPUP_VIEW =
+            @"    // Built from the existing UXML X_UXML_PATH.
+    public sealed class X_NAMEView : BaseBindableView<X_NAMEViewModel>
     {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
+        /// <summary>The key the host's IVisualTreeAssetLoader resolves to this view's UXML.</summary>
+        public const string AssetKey = ""X_ASSET_KEY"";
+
+        public X_NAMEView(VisualTreeAsset asset) : base(asset)
         {
-            return UniTask.CompletedTask;
+            this.StretchToParent();
+
+            // This UXML was not written by the Screen Creator, so it names no elements for
+            // you. Query what the popup needs with this.Root.Require<T>(""name"") once the
+            // elements carry names, or enrol the UXML for typed bindings.
+        }
+
+        protected override void OnBind(X_NAMEViewModel vm, ViewBindings b)
+        {
+            // Wire the close control once it has a name: b.Command(closeButton, vm.CloseCommand).
         }
     }
 }
 ";
 
-        private const string EXISTING_POPUP_MODEL_PRESENTER =
-            @"
-    // Register with builder.RegisterPopup<X_NAMEPresenter, X_NAMEView>(X_NAMEView.AssetKey).
-    // Wire the close control once it has a name: subs.Clicked(button, this.Close).
-    public sealed class X_NAMEPresenter : BaseUIToolkitPopupPresenter<IX_NAMEView, X_NAMEModel>
-    {
-        protected override UniTask OnBindAsync(X_NAMEModel model, ScreenSubscriptions subs, CancellationToken ct)
-        {
-            return UniTask.CompletedTask;
-        }
-    }
-}
-";
+        private static readonly string EXISTING_SCREEN_MODEL_TEMPLATE =
+            SCREEN_USINGS + MODEL_CLASS + SCREEN_VM_HEAD.Replace("key", "X_NAMEView.AssetKey").Replace("X_MODEL_ARG", "<X_NAMEModel>") + TITLE_PROPERTY + INIT_MODEL + EXISTING_VIEW;
 
-        private const string EXISTING_POPUP_NO_MODEL_PRESENTER =
-            @"
-    // Register with builder.RegisterPopup<X_NAMEPresenter, X_NAMEView>(X_NAMEView.AssetKey).
-    // Wire the close control once it has a name: subs.Clicked(button, this.Close).
-    public sealed class X_NAMEPresenter : BaseUIToolkitPopupPresenter<IX_NAMEView>
-    {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subs, CancellationToken ct)
-        {
-            return UniTask.CompletedTask;
-        }
-    }
-}
-";
+        private static readonly string EXISTING_SCREEN_NO_MODEL_TEMPLATE =
+            SCREEN_USINGS + SCREEN_VM_HEAD.Replace("key", "X_NAMEView.AssetKey").Replace("X_MODEL_ARG", string.Empty) + TITLE_PROPERTY + INIT_NO_MODEL + EXISTING_VIEW;
+
+        private static readonly string EXISTING_POPUP_MODEL_TEMPLATE =
+            SCREEN_USINGS + MODEL_CLASS + POPUP_VM_HEAD.Replace("key", "X_NAMEView.AssetKey").Replace("X_MODEL_ARG", "<X_NAMEModel>") + TITLE_PROPERTY + INIT_MODEL + EXISTING_POPUP_VIEW;
+
+        private static readonly string EXISTING_POPUP_NO_MODEL_TEMPLATE =
+            SCREEN_USINGS + POPUP_VM_HEAD.Replace("key", "X_NAMEView.AssetKey").Replace("X_MODEL_ARG", string.Empty) + TITLE_PROPERTY + INIT_NO_MODEL + EXISTING_POPUP_VIEW;
 
         private const string EXISTING_ITEM_TEMPLATE =
             @"namespace X_NAMESPACE
 {
     using Cuvara.UIToolkit.Collections;
+    using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
+    using Unity.Properties;
     using UnityEngine.UIElements;
 
-    public sealed class X_NAMEModel
+    // One row. Expose a BindableList<X_NAMEItemViewModel> on the screen ViewModel.
+    public sealed class X_NAMEItemViewModel : BindableViewModel
     {
+        private string title = ""X_NAME"";
+
+        [CreateProperty]
+        public string Title
+        {
+            get => this.title;
+            set => this.Set(ref this.title, value);
+        }
     }
 
-    // Built from the existing UXML X_UXML_PATH; hand that asset to the collection adapter.
-    public sealed class X_NAMEView : BaseUIToolkitItemView
+    // Built from the existing UXML X_UXML_PATH; clone that asset for each row the list creates.
+    public sealed class X_NAMEView : BaseBindableItemView<X_NAMEItemViewModel>
     {
         /// <summary>The key the host's IVisualTreeAssetLoader resolves to this item's UXML.</summary>
         public const string AssetKey = ""X_ASSET_KEY"";
@@ -379,11 +334,11 @@ namespace Cuvara.UIToolkit.Editor
             // This UXML was not written by the Screen Creator, so it names no elements for
             // you. Query what the row needs with this.Root.Require<T>(""name"").
         }
-    }
 
-    public sealed class X_NAMEPresenter : BaseUIToolkitItemPresenter<X_NAMEView, X_NAMEModel>
-    {
-        public override void BindData(X_NAMEModel param) { }
+        protected override void OnBind(ViewBindings b)
+        {
+            // Bind the queried elements here, relative to the row: b.Text(label, nameof(X_NAMEItemViewModel.Title)).
+        }
     }
 }
 ";
@@ -448,18 +403,23 @@ namespace Cuvara.UIToolkit.Editor
     using Cuvara.UIToolkit.Flow;
     using NUnit.Framework;
 
-    public class X_NAMEPresenterTests
+    public class X_NAMEViewModelTests
     {
+        // A ViewModel is plain C#: construct it with fake dependencies, drive its commands,
+        // assert its properties. No view and no panel are needed. Push it through a navigator
+        // built with Cuvara.UIToolkit.TestSupport fakes to cover OnInitializeAsync, and assert
+        // subs.LiveCount is zero after the screen closes: nothing leaked a subscription.
         [Test]
-        public void OnBind_LeaksNothing()
+        public void Title_NotifiesOnChange()
         {
-            var subs = new ScreenSubscriptions();
+            var viewModel = new X_VM_TYPE();
+            var raised = 0;
+            viewModel.propertyChanged += (_, args) => raised++;
 
-            // TODO: construct X_NAMEPresenter with its dependencies, attach a view,
-            // call BindForTest, and assert behaviour.
+            viewModel.Title = ""changed"";
 
-            subs.Dispose();
-            Assert.That(subs.LiveCount, Is.Zero, ""OnBindAsync leaked a subscription"");
+            Assert.That(viewModel.Title, Is.EqualTo(""changed""));
+            Assert.That(raised, Is.EqualTo(1));
         }
     }
 }
@@ -492,14 +452,10 @@ namespace Cuvara.UIToolkit.Editor
             if (source == ScreenSource.NewUxml) return SelectScriptTemplate(type, hasModel);
             if (source != ScreenSource.ExistingUxml) throw new ArgumentOutOfRangeException(nameof(source), source, null);
 
-            var model = hasModel ? EXISTING_MODEL : string.Empty;
-
             return type switch
             {
-                ScreenType.Screen => EXISTING_USINGS + model + EXISTING_VIEW
-                                     + (hasModel ? EXISTING_SCREEN_MODEL_PRESENTER : EXISTING_SCREEN_NO_MODEL_PRESENTER),
-                ScreenType.Popup  => EXISTING_USINGS + model + EXISTING_VIEW
-                                     + (hasModel ? EXISTING_POPUP_MODEL_PRESENTER : EXISTING_POPUP_NO_MODEL_PRESENTER),
+                ScreenType.Screen => hasModel ? EXISTING_SCREEN_MODEL_TEMPLATE : EXISTING_SCREEN_NO_MODEL_TEMPLATE,
+                ScreenType.Popup  => hasModel ? EXISTING_POPUP_MODEL_TEMPLATE : EXISTING_POPUP_NO_MODEL_TEMPLATE,
                 ScreenType.Item   => EXISTING_ITEM_TEMPLATE,
                 _                 => throw new ArgumentOutOfRangeException(nameof(type), type, null),
             };
@@ -521,7 +477,13 @@ namespace Cuvara.UIToolkit.Editor
         public static string SelectUssTemplate() => USS_TEMPLATE;
 
         /// <summary>Returns the test file template.</summary>
-        public static string SelectTestTemplate() => TEST_TEMPLATE;
+        public static string SelectTestTemplate() => SelectTestTemplate(ScreenType.Screen);
+
+        /// <summary>Returns the test file template for a screen type: items test their row ViewModel.</summary>
+        public static string SelectTestTemplate(ScreenType type)
+        {
+            return TEST_TEMPLATE.Replace("X_VM_TYPE", type == ScreenType.Item ? "X_NAMEItemViewModel" : "X_NAMEViewModel");
+        }
 
         /// <summary>Applies all placeholder substitutions.</summary>
         public static string Substitute(string template, string namespaceName, string name)

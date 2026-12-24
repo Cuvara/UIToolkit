@@ -22,7 +22,7 @@ infer:
 | Click | What the HUD should show |
 |---|---|
 | **Push second screen** | Depth 1 → 2. The root goes to `Suspended` and its view moves to the hidden layer |
-| **Pop (back)** | Depth 2 → 1, the root returns to `Active` — and its `OnBindAsync` does NOT run again |
+| **Pop (back)** | Depth 2 → 1, the root returns to `Active` — and its `OnInitializeAsync` does NOT run again |
 | **Show modal** | Depth +1. The screen below stays **`Active`**, dimmed and non-interactive — try clicking its buttons |
 | **Replace** | Depth stays the same, and the screen below never flashes, because it is never resumed |
 | **Pop to root** | Depth → 1 whatever it was |
@@ -38,14 +38,21 @@ Change the policy in `ScreenFlowSampleBootstrap` to `Consume` or `Raise` and wat
 Five steps to add a screen, and step 4 is the only real work:
 
 1. UXML + USS
-2. one file with the view and the presenter
-3. `builder.RegisterScreen<MyPresenter, MyView>("MyKey")`
-4. the body of `OnBindAsync` — the screen itself
-5. `await nav.PushAsync<MyPresenter>()`
+2. one file with the ViewModel (`BaseScreenViewModel`) and the view (`BaseBindableView<TViewModel>`)
+3. `builder.RegisterScreen<MyViewModel, MyView>("MyKey")`
+4. the ViewModel's commands and properties, and the view's `OnBind` — the screen itself
+5. `await nav.PushAsync<MyViewModel>()`
 
 **Zero lifecycle code.** No `Dispose` override, no `UnregisterCallback`, no
 `CancellationTokenSource`, no scope handling. Everything a screen registers goes into the
-`ScreenSubscriptions` handed to `OnBindAsync`, and the screen's container scope releases it.
+`ViewBindings` handed to the view's `OnBind` (or the `ScreenSubscriptions` handed to the
+ViewModel's `OnInitializeAsync`), and the screen's container scope releases it.
+
+**The layers are MVVM.** Each screen is a ViewModel that exposes `UICommand`s and calls
+`Nav.PushAsync<...>()` / `PopAsync()` itself, and a view that only queries its buttons and
+binds them with `bindings.Command(button, command)`. The ViewModel has no `View` property and
+no `VisualElement`; the view has no click handlers and no events. The HUD is the one
+hand-built piece and stays outside the flow on purpose.
 
 ## Two things this sample exists to prove, learned the hard way
 

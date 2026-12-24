@@ -9,10 +9,15 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests.Guild
     using global::VContainer;
 
     /// <summary>
-    /// Drives the Guild tab of the real hub over a fake guild service: the member list, the actions the local role
-    /// may take on each row, a kick and a promote, and a server refusal. What a role may do comes from
-    /// <see cref="GuildPermissions"/>, the same matrix the panel reads; the tests do not restate it.
+    /// Drives the Guild tab of the real hub (<see cref="GuildPanelView"/> over <see cref="GuildPanelViewModel"/>) over a
+    /// fake guild service: the member list, the actions the local role may take on each row, a kick and a promote, and
+    /// a server refusal. What a role may do comes from <see cref="GuildPermissions"/>, the same matrix the member
+    /// ViewModels read; the tests do not restate it.
     /// </summary>
+    /// <remarks>
+    /// The member rows and the class toggles follow the ViewModel at once. The guild name and the member count are
+    /// bound text, so a test settles (<see cref="SocialHubTestHost.Settle"/>) before it reads them.
+    /// </remarks>
     public sealed class GuildPanelTests
     {
         private const string HiddenClass = "cuvara-social-guild-hidden";
@@ -79,6 +84,9 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests.Guild
             CollectionAssert.AreEqual(new[] { "u-dax" }, this.service.KickCalls, "The service got the kick for Dax.");
             Assert.IsFalse(this.Rows().Any(r => r.Name == "Dax"), "Dax is no longer listed.");
             Assert.IsFalse(this.service.Members.Any(m => m.UserId == "u-dax"), "Dax is no longer a member in the service.");
+
+            yield return SocialHubTestHost.Settle();
+
             Assert.AreEqual((before - 1) + "/" + FakeGuildService.MaxMembers + " members", this.hub.Q<Label>("guild-count").text);
             CollectionAssert.AreEqual(new[] { "Dax was kicked." }, this.toasts.Messages);
         }
@@ -173,6 +181,9 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests.Guild
             this.hub.OpenTab("Guild");
 
             yield return this.hub.WaitFor(() => this.Rows().Count == this.service.Members.Count, "the guild panel to list every member");
+
+            // The name and the count are bound text: let the bindings land before a test reads them.
+            yield return SocialHubTestHost.Settle();
         }
 
         /// <summary>
@@ -258,7 +269,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests.Guild
             public string        Badge   { get; }
         }
 
-        /// <summary>Records what the panel shows as a toast, so a test reads the text instead of looking for the overlay.</summary>
+        /// <summary>Records what the ViewModel shows as a toast, so a test reads the text instead of looking for the overlay.</summary>
         private sealed class RecordingToasts : ISocialToasts
         {
             public List<string> Messages { get; } = new();

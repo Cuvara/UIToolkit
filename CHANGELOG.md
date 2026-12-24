@@ -7,6 +7,90 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
+### Added
+
+- **Opt-in source generator for ViewModel boilerplate** (`Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll`, source and tests in `Tools~/SourceGenerator/`). Nothing changes for a hand-written ViewModel. The DLL carries the `RoslynAnalyzer` label inside the `Cuvara.UIToolkit` assembly folder, so Unity runs it for that assembly and every assembly that references it; a consumer adds no reference and no setting. The generator is netstandard2.0 on `Microsoft.CodeAnalysis.CSharp` 4.3.1 and its output compiles at C# 9. See `Documentation~/MVVM.md`, section "Source generator".
+- `[ObservablePropertyAttribute]` (`Runtime/ViewModel/`): on a private field of a `partial` `BindableViewModel` subclass, it generates a public `[CreateProperty]` property whose setter goes through `Set`, so it raises only on change. An optional list of names (`AlsoNotify`) raises the computed properties that depend on it. A generated `partial void On<Name>Changed(T value)` hook runs after a change and compiles away when it is not implemented.
+- `[UICommandAttribute]` (`Runtime/ViewModel/`): on a method, it generates a get-only, lazily created `UICommand`, `UICommand<T>`, `AsyncUICommand` or `AsyncUICommand<T>` property (`Save` and `SaveAsync` give `SaveCommand`). `CanExecute = nameof(...)` names a `bool` property, field or parameterless method. An async command gets the `Lifetime` token when the class has one.
+- Diagnostics `CUVUI001` to `CUVUI007` (category `Cuvara.UIToolkit.SourceGenerator`): a class that is not `partial` or not a `BindableViewModel`, a name clash, an invalid field (including a type less accessible than the generated public property), an unsupported command method (including a local function, accessor or operator, and a parameter type less accessible than the command), a bad `CanExecute` and an unknown `AlsoNotify` name (a warning). A misuse leaves the member out and reports the line; it never emits broken code.
+- Tests for the generator: 78 snapshot, diagnostic, incrementality, behaviour and shipped-DLL tests (`dotnet test Tools~/SourceGenerator/Cuvara.UIToolkit.SourceGenerator.Tests`). `python Tools~/SourceGenerator/build.py --check` fails when the shipped DLL is stale; the build is reproducible from any commit and checkout path (no git SHA in the informational version, no PDB, PathMap).
+- The Loading Flow sample now uses the attributes for its ViewModels (the other samples stay hand-written, so both styles can be compared).
+
+### Known limitations
+
+- A generated property is always `public` with a public setter. A property with a private setter is written by hand.
+- Unity compiles C# 9, so there are no partial properties: the field carries the attribute and the generator adds the property.
+- Source generators do not see each other's output. A class that uses `[GeneratePropertyBag]` does not get the generated properties in its generated property bag. The package does not use `[GeneratePropertyBag]`; bindings find the `[CreateProperty]` members through the reflection property bag, as for hand-written properties.
+- The generated code is ordinary C# with no reflection emit. No device IL2CPP build (Android or WebGL) was run for this release.
+
+## [0.13.0] - 2026-12-24
+
+MVVM is the package's only screen pattern. **Breaking:** the MVP types that 0.12 and 0.12.1 marked `[Obsolete]` are removed, and three names that carried the word "presenter" are renamed. Upgrade guide: `Documentation~/MIGRATION-0.13.md`; a project on 0.12.1 with zero CS0618 warnings needs only the renames, unless it names one of five removed types that were never `[Obsolete]` (`IPresenterInstantiator`, `MultiTemplateModel`, `IUIToolkitItemView`, `BaseUIToolkitItemView`, `UIToolkitItemViewFactory`). Moving a screen off MVP: `Documentation~/MIGRATION-0.12.md`.
+
+### Removed
+
+- `BaseUIToolkitScreenPresenter<TView>` and `BaseUIToolkitScreenPresenter<TView, TModel>`: use `BaseScreenViewModel` / `BaseScreenViewModel<TModel>`.
+- `BaseUIToolkitPopupPresenter<TView>` and `BaseUIToolkitPopupPresenter<TView, TModel>`: use `BasePopupViewModel` / `BasePopupViewModel<TModel>`.
+- `BaseUIToolkitItemPresenter<TView>`, `BaseUIToolkitItemPresenter<TView, TModel>`, `IUIToolkitItemPresenter` and `IUIToolkitItemPresenter<TView, TModel>`: use a row ViewModel and `BaseBindableItemView<TItem>`.
+- `ActivatorPresenterInstantiator` and `IPresenterInstantiator`: a `Func<TItemView>` factory now builds the row view.
+- `MultiTemplateModel`: multi-template rows share a row ViewModel base type and `b.MultiTemplateList` takes a `templateOf` delegate.
+- `IUIToolkitItemView`, `BaseUIToolkitItemView` and `UIToolkitItemViewFactory`: only the removed presenter adapters used them; row views derive from `BaseBindableItemView<TItem>`.
+- The presenter-based `UIToolkitListAdapter<TModel, TView, TPresenter>`, `UIToolkitGridAdapter<TModel, TView, TPresenter>` and `UIToolkitMultiTemplateListAdapter<TModel, TView, TPresenter>`. Use `ViewBindings.List`, `Grid` and `MultiTemplateList`; the two-parameter `UIToolkitGridAdapter<TItem, TItemView>` and `UIToolkitMultiTemplateListAdapter<TItem, TItemView>` remain.
+- The presenter-only tests and fixtures, and the presenter wording of Screen Creator, the samples and the documentation.
+- `Documentation~/HYBRID-DATA-BINDING.md`: only a pointer to `MVVM.md` was left of it.
+
+### Changed
+
+- **BREAKING:** `IUIToolkitScreenPresenter` and `IUIToolkitScreenPresenter<TModel>` are renamed `IUIToolkitScreen` and `IUIToolkitScreen<TModel>`. It is the type of `IScreenNavigator.Top` and of the `ScreenActivated` / `ScreenDeactivated` events.
+- **BREAKING:** `ScreenRegistration.PresenterType` is renamed `ScreenType`, and `ScreenRegistry.PresenterTypes` is renamed `ScreenTypes`. The parameter `presenterType` of the `ScreenRegistration` constructor and of `ScreenRegistry.Register`, `TryGet` and `Get` is renamed `screenType`; callers that pass it by name must change.
+- The presenter code paths of `ScreenNavigator`, `ScreenFlowRegistration` and `EcsAutoSinkBinder` are renamed to the screen terms (`IUIToolkitScreen`, `ScreenType`); no behaviour changes.
+- The generic parameter `TPresenter` of `IScreenNavigator` (`PushAsync`, `ReplaceAsync`, `StateOf`) is renamed `TScreen`, and that of `RegisterScreen` / `RegisterPopup` is renamed `TViewModel`. Source compatible: call sites that do not name the parameter compile unchanged.
+- `Documentation~/MIGRATION-0.13.md` is new. `MVVM.md`, `LIFECYCLE-PLAN.md`, `README.md`, `UXML-CODEGEN.md` and `package.json` describe MVVM only; `MIGRATION-0.12.md` states that 0.13 removed the types it migrates from.
+
+## [0.12.1] - 2026-12-24
+
+### Added
+
+- **Item views for grids and multi-template lists.** `UIToolkitGridAdapter<TItem, TItemView>` and `UIToolkitMultiTemplateListAdapter<TItem, TItemView>` (`Runtime/Collections/`) take `Func<TItemView>` factories of `BaseBindableItemView<TItem>` row views, the shape `ViewBindings.List` uses: a row view is built once per slot, `BindItem` / `UnbindItem` run as the control recycles, and every row view (pooled ones included) is disposed when the adapter is released.
+- `ViewBindings.Grid` and `ViewBindings.MultiTemplateList` (`Runtime/View/`): bind those adapters from a view's `OnBind`; the binding releases them with the screen.
+- `FakeBindableView<TViewModel>` (`Runtime/TestSupport/`): an `IBindableView` that records `BindTo` / `Unbind` calls and the bound ViewModel, usable in a `ScreenNavigator` test without UXML.
+- `ViewBindingsAssertions.AssertReleased(ViewBindings)` (`Runtime/TestSupport/`): throws unless the bindings are disposed and `LiveCount == 0`.
+
+### Deprecated
+
+- The presenter-based item APIs are `[Obsolete]` (warning CS0618) and will be removed in 0.13: `BaseUIToolkitItemPresenter*`, `IUIToolkitItemPresenter*`, `ActivatorPresenterInstantiator`, and the presenter-based `UIToolkitListAdapter`, `UIToolkitGridAdapter` and `UIToolkitMultiTemplateListAdapter`. Use `BaseBindableItemView<TItem>` with `ViewBindings.List`, `Grid` or `MultiTemplateList`; see `Documentation~/MIGRATION-0.12.md`. Package code that still uses them carries a local `#pragma warning disable CS0618`.
+
+### Changed
+
+- `Documentation~/MVVM.md` and `Documentation~/MIGRATION-0.12.md` cover grid and multi-template item views, the item presenter mapping and the new test support.
+- Row views are now disposed even when the list view throws while detaching, and a multi-template row view is unbound before it returns to its pool on a kind switch.
+
+## [0.12.0] - 2026-12-24
+
+### Added
+
+- **MVVM screen pattern** (`Documentation~/MVVM.md`). A screen is a ViewModel plus a bound View; no view interface, no view events.
+  - `BaseScreenViewModel`, `BaseScreenViewModel<TModel>`, `BasePopupViewModel[<TModel>]` (`Runtime/Flow/`): implement the navigator contract, so `RegisterScreen<TViewModel, TView>`, `PushAsync<TViewModel>()`, Back, modal options, retention and `EcsAutoSinkBinder` work unchanged. `OnInitializeAsync` (optional) replaces `OnBindAsync`; `Lifetime` is the screen's cancellation token; `AsyncCommand(...)` builds commands cancelled with the screen.
+  - `BaseBindableView<TViewModel>` and `ViewBindings` (`Runtime/View/`): bindings declared in `OnBind` - `Text`, `Visible`, `Enabled`, `OneWay` (with converter), `ClassToggle`, `Observe`, `Value` (TwoWay, `BaseField<T>` only), `Command`, `Clicked`, `On<TEvent>`, `List`, `Add(IDisposable)`. The screen flow binds the view before `OnInitializeAsync` and releases every binding with the screen's subscriptions; destroying the view unbinds it. `IBindableView` (`Runtime/Core/`) for hosts that show a view outside the navigator.
+  - `UICommand`, `UICommand<T>`, `AsyncUICommand`, `AsyncUICommand<T>` (`Runtime/ViewModel/`): `CanExecute` notifies only on change; an async command disables itself while running and swallows cancellation.
+  - `BindableList<T>`: an `IList` a `ListView` takes as-is, raising one change per mutation (`ReplaceAll` raises a single reset).
+  - `BaseBindableItemView<TItem>` (`Runtime/Collections/`): a list row built once per visible slot and re-pointed at row ViewModels as the list recycles.
+  - `BindableViewModel.Set(ref field, value, onChanged)` and `NotifyAlso(...)` for dependent properties.
+  - `RegisterScreen` / `RegisterPopup` fail at registration when a `BaseBindableView<TViewModel>` is paired with a screen that is not a `TViewModel`, naming both types.
+- `Documentation~/MIGRATION-0.12.md`: MVP to MVVM type mapping and steps.
+
+### Changed
+
+- **Screen Creator** (Assets > Cuvara > Create Screen) generates a ViewModel and a bound View (screen, popup) or a row ViewModel and a `BaseBindableItemView` (item), for a new or an existing UXML; the test skeleton is `<Name>ViewModelTests.cs`. No `IXxxView` interface and no presenter are generated.
+- Samples (`ScreenFlow`, `LoadingFlow`, `NotificationPopup`, `FigmaImport`, `EcsHud`, `SocialChat`, `SocialFriendsGuilds`) use MVVM.
+- `Documentation~/HYBRID-DATA-BINDING.md` is superseded by `MVVM.md`; TwoWay binding is now allowed for input values through `ViewBindings.Value`.
+
+### Deprecated
+
+- `BaseUIToolkitScreenPresenter<TView[, TModel]>` and `BaseUIToolkitPopupPresenter<TView[, TModel]>` are `[Obsolete]` (warning CS0618) and will be removed in 0.13. Use `BaseScreenViewModel` / `BasePopupViewModel` with `BaseBindableView<TViewModel>`; see `Documentation~/MIGRATION-0.12.md`. The presenter-based collection adapters are not deprecated yet.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

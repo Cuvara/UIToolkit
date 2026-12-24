@@ -14,10 +14,10 @@ namespace Cuvara.UIToolkit.Flow
     /// </summary>
     /// <remarks>
     /// <para><b>One screen, one scope.</b> Every push creates a container scope; every pop
-    /// disposes it. The presenter, the view, the subscriptions and any screen-scoped services go
-    /// together, at a single moment, without a screen author writing any of it. That is the whole
-    /// lifetime story — there is no cache of retained presenters, no reopen path, and no object
-    /// that is disposed and then used again.</para>
+    /// disposes it. The screen ViewModel, the view, the subscriptions and any screen-scoped
+    /// services go together, at a single moment, without a screen author writing any of it. That
+    /// is the whole lifetime story — no screen is kept alive unless its registration opts in with
+    /// <see cref="ScreenOptions.Retain"/>, and no object is disposed and then used again.</para>
     ///
     /// <para><b>Operations are serialised.</b> Every mutating method takes a gate first. Two taps
     /// on two buttons queue rather than interleave, which will occasionally read as input lag and
@@ -25,7 +25,7 @@ namespace Cuvara.UIToolkit.Flow
     /// "what is on top" stops having an answer mid-operation.</para>
     ///
     /// <para><b>A failed open leaves nothing behind.</b> If the asset is missing, the view has no
-    /// usable constructor, the presenter cannot be resolved, or <c>OnBindAsync</c> throws, the
+    /// usable constructor, the screen ViewModel cannot be resolved, or <c>OnInitializeAsync</c> throws, the
     /// half-built scope is disposed and the stack is untouched. The exception reaches the caller
     /// unchanged. There is no state in which a screen is half-open.</para>
     ///
@@ -39,7 +39,7 @@ namespace Cuvara.UIToolkit.Flow
         private sealed class ScreenEntry
         {
             public IScreenScope               Scope;
-            public IUIToolkitScreenPresenter  Presenter;
+            public IUIToolkitScreen           Screen;
             public IUIToolkitView             View;
             public ScreenSubscriptions        Subscriptions;
             public CancellationTokenSource    Cancellation;
@@ -60,7 +60,7 @@ namespace Cuvara.UIToolkit.Flow
 
         private readonly List<ScreenEntry> stack = new();
 
-        /// <summary>Retained screen entries, keyed by presenter type.</summary>
+        /// <summary>Retained screen entries, keyed by screen type.</summary>
         private readonly Dictionary<Type, ScreenEntry> retained = new();
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace Cuvara.UIToolkit.Flow
         /// <remarks>
         /// <b>Without this, disposing mid-bind cancelled nothing.</b> <c>BuildAsync</c> creates
         /// the entry and its <see cref="CancellationTokenSource"/> and then awaits the
-        /// presenter's <c>OnBindAsync</c>; the entry only reaches <see cref="stack"/> after
+        /// screen's <c>OnInitializeAsync</c>; the entry only reaches <see cref="stack"/> after
         /// that await returns. So for the whole duration of a bind — which is exactly the
         /// window a slow one occupies — the entry was reachable from nothing, and
         /// <see cref="Dispose"/>, which walks the stack, walked an empty list.
@@ -127,7 +127,7 @@ namespace Cuvara.UIToolkit.Flow
 
         public int Depth => this.stack.Count;
 
-        public IUIToolkitScreenPresenter Top => this.stack.Count == 0 ? null : this.stack[^1].Presenter;
+        public IUIToolkitScreen Top => this.stack.Count == 0 ? null : this.stack[^1].Screen;
 
         public bool IsBusy => this.busy;
 
@@ -155,57 +155,57 @@ namespace Cuvara.UIToolkit.Flow
 
         public event Action RootBackRequested;
 
-        public event Action<IUIToolkitScreenPresenter> ScreenActivated;
+        public event Action<IUIToolkitScreen> ScreenActivated;
 
-        public event Action<IUIToolkitScreenPresenter> ScreenDeactivated;
+        public event Action<IUIToolkitScreen> ScreenDeactivated;
 
         #region Push
 
-        public UniTask<TPresenter> PushAsync<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter
+        public UniTask<TScreen> PushAsync<TScreen>() where TScreen : class, IUIToolkitScreen
         {
-            return this.OpenAsync<TPresenter>(replaceTop: false, applyModel: null);
+            return this.OpenAsync<TScreen>(replaceTop: false, applyModel: null);
         }
 
-        public UniTask<TPresenter> PushAsync<TPresenter, TModel>(TModel model) where TPresenter : class, IUIToolkitScreenPresenter<TModel>
+        public UniTask<TScreen> PushAsync<TScreen, TModel>(TModel model) where TScreen : class, IUIToolkitScreen<TModel>
         {
-            return this.OpenAsync<TPresenter>(replaceTop: false, applyModel: presenter => ApplyModel(presenter, model));
+            return this.OpenAsync<TScreen>(replaceTop: false, applyModel: screen => ApplyModel(screen, model));
         }
 
-        public UniTask<TPresenter> ReplaceAsync<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter
+        public UniTask<TScreen> ReplaceAsync<TScreen>() where TScreen : class, IUIToolkitScreen
         {
-            return this.OpenAsync<TPresenter>(replaceTop: true, applyModel: null);
+            return this.OpenAsync<TScreen>(replaceTop: true, applyModel: null);
         }
 
-        public UniTask<TPresenter> ReplaceAsync<TPresenter, TModel>(TModel model) where TPresenter : class, IUIToolkitScreenPresenter<TModel>
+        public UniTask<TScreen> ReplaceAsync<TScreen, TModel>(TModel model) where TScreen : class, IUIToolkitScreen<TModel>
         {
-            return this.OpenAsync<TPresenter>(replaceTop: true, applyModel: presenter => ApplyModel(presenter, model));
+            return this.OpenAsync<TScreen>(replaceTop: true, applyModel: screen => ApplyModel(screen, model));
         }
 
-        private static void ApplyModel<TModel>(object presenter, TModel model)
+        private static void ApplyModel<TModel>(object screen, TModel model)
         {
             // The model lives on the two-parameter base, which the navigator does not name in its
-            // generic signature — TPresenter is constrained to the interface, not to the base
+            // generic signature — TScreen is constrained to the interface, not to the base
             // class, so that a host is free to implement the interface directly. This is the one
             // place the two meet.
-            if (presenter is not IModelReceiver<TModel> receiver)
+            if (screen is not IModelReceiver<TModel> receiver)
             {
                 throw new InvalidOperationException(
-                    $"{presenter.GetType().Name} was pushed with a model of type {typeof(TModel).Name}, but does not accept one. "
-                    + "Derive from BaseUIToolkitScreenPresenter<TView, TModel> to take a model.");
+                    $"{screen.GetType().Name} was pushed with a model of type {typeof(TModel).Name}, but does not accept one. "
+                    + "Derive from BaseScreenViewModel<TModel> to take a model.");
             }
 
             receiver.ReceiveModel(model);
         }
 
-        private async UniTask<TPresenter> OpenAsync<TPresenter>(bool replaceTop, Action<object> applyModel)
-            where TPresenter : class, IUIToolkitScreenPresenter
+        private async UniTask<TScreen> OpenAsync<TScreen>(bool replaceTop, Action<object> applyModel)
+            where TScreen : class, IUIToolkitScreen
         {
             this.ThrowIfDisposed();
             await this.AcquireGateAsync();
 
             try
             {
-                var registration = this.registry.Get(typeof(TPresenter));
+                var registration = this.registry.Get(typeof(TScreen));
 
                 // Replace closes the outgoing screen BEFORE building the new one, so what is
                 // underneath is never resumed and therefore never flashes into view for a frame.
@@ -214,21 +214,33 @@ namespace Cuvara.UIToolkit.Flow
                 ScreenEntry entry;
 
                 // A retained screen is reused: its scope is alive, its view exists, but its
-                // subscriptions are fresh and OnBindAsync re-runs. This is what prevents the
+                // subscriptions are fresh and OnInitializeAsync re-runs. This is what prevents the
                 // stale-data class of bug that retention would otherwise introduce.
-                if (this.retained.Remove(typeof(TPresenter), out var retainedEntry))
+                if (this.retained.Remove(typeof(TScreen), out var retainedEntry))
                 {
                     entry = retainedEntry;
-                    applyModel?.Invoke(entry.Presenter);
 
-                    // Old subscriptions are disposed; a fresh set is created so
-                    // OnBindAsync cannot double-register.
-                    entry.Subscriptions?.Dispose();
-                    entry.Subscriptions = new();
-                    entry.Cancellation  = new CancellationTokenSource();
+                    // Out of the retained set and not yet on the stack: a throw here would
+                    // orphan the scope and the view where nothing can find them. Same rule as
+                    // BuildAsync — a half-reopened screen is disposed, and the exception goes on.
+                    try
+                    {
+                        applyModel?.Invoke(entry.Screen);
 
-                    SetState(entry.Presenter, ScreenLifecycleState.Binding);
-                    await Bind(entry.Presenter, entry.Subscriptions, entry.Cancellation.Token);
+                        // Old subscriptions are disposed; a fresh set is created so
+                        // OnInitializeAsync cannot double-register.
+                        entry.Subscriptions?.Dispose();
+                        entry.Subscriptions = new();
+                        entry.Cancellation  = new CancellationTokenSource();
+
+                        SetState(entry.Screen, ScreenLifecycleState.Binding);
+                        await Bind(entry.Screen, entry.Subscriptions, entry.Cancellation.Token);
+                    }
+                    catch
+                    {
+                        this.DisposeEntry(entry);
+                        throw;
+                    }
                 }
                 else
                 {
@@ -241,7 +253,7 @@ namespace Cuvara.UIToolkit.Flow
 
                 await this.OpenEntryAsync(entry);
 
-                return (TPresenter)entry.Presenter;
+                return (TScreen)entry.Screen;
             }
             finally
             {
@@ -269,25 +281,25 @@ namespace Cuvara.UIToolkit.Flow
                 var view = await this.viewFactory.CreateAsync(registration.ViewType, registration.AssetKey);
                 entry.View = view;
 
-                var presenter = scope.Resolve(registration.PresenterType);
+                var resolved = scope.Resolve(registration.ScreenType);
 
-                if (presenter is not IUIToolkitScreenPresenter screenPresenter)
+                if (resolved is not IUIToolkitScreen screen)
                 {
                     throw new InvalidOperationException(
-                        $"{registration.PresenterType.Name} was resolved but is not an {nameof(IUIToolkitScreenPresenter)}.");
+                        $"{registration.ScreenType.Name} was resolved but is not an {nameof(IUIToolkitScreen)}.");
                 }
 
-                entry.Presenter = screenPresenter;
+                entry.Screen = screen;
 
-                Attach(screenPresenter, view, this, registration.Options);
-                SetState(screenPresenter, ScreenLifecycleState.Constructed);
+                Attach(screen, view, this, registration.Options);
+                SetState(screen, ScreenLifecycleState.Constructed);
 
-                applyModel?.Invoke(presenter);
+                applyModel?.Invoke(resolved);
 
                 entry.Subscriptions = new();
-                SetState(screenPresenter, ScreenLifecycleState.Binding);
+                SetState(screen, ScreenLifecycleState.Binding);
 
-                await Bind(screenPresenter, entry.Subscriptions, cancellation.Token);
+                await Bind(screen, entry.Subscriptions, cancellation.Token);
 
                 this.building = null;
 
@@ -318,7 +330,7 @@ namespace Cuvara.UIToolkit.Flow
 
             entry.View.ViewSurface.SetParent(layer);
 
-            SetState(entry.Presenter, ScreenLifecycleState.Opening);
+            SetState(entry.Screen, ScreenLifecycleState.Opening);
 
             try
             {
@@ -330,12 +342,12 @@ namespace Cuvara.UIToolkit.Flow
                 // uninteractive with no way back. Landing in Active with the view shown is the
                 // only recovery that does not strand the user.
                 entry.View.Show();
-                SetState(entry.Presenter, ScreenLifecycleState.Active);
+                SetState(entry.Screen, ScreenLifecycleState.Active);
             }
 
-            Activate(entry.Presenter);
+            Activate(entry.Screen);
             entry.View?.Root?.Focus();
-            this.ScreenActivated?.Invoke(entry.Presenter);
+            this.ScreenActivated?.Invoke(entry.Screen);
         }
 
         private void SuspendOrDeactivateBelow(ScreenEntry incoming)
@@ -344,8 +356,8 @@ namespace Cuvara.UIToolkit.Flow
 
             var below = this.stack[^1];
 
-            this.ScreenDeactivated?.Invoke(below.Presenter);
-            Deactivate(below.Presenter);
+            this.ScreenDeactivated?.Invoke(below.Screen);
+            Deactivate(below.Screen);
 
             // A dimming modal deliberately leaves what is below Active — still rendering, still
             // receiving pushes — because a dialog over a live HUD that froze the HUD would look
@@ -415,12 +427,12 @@ namespace Cuvara.UIToolkit.Flow
             var entry = this.stack[^1];
             this.stack.RemoveAt(this.stack.Count - 1);
 
-            this.ScreenDeactivated?.Invoke(entry.Presenter);
-            Deactivate(entry.Presenter);
+            this.ScreenDeactivated?.Invoke(entry.Screen);
+            Deactivate(entry.Screen);
 
             var isRetained = (entry.Options & ScreenOptions.Retain) != 0;
 
-            SetState(entry.Presenter, isRetained ? ScreenLifecycleState.Suspended : ScreenLifecycleState.Closing);
+            SetState(entry.Screen, isRetained ? ScreenLifecycleState.Suspended : ScreenLifecycleState.Closing);
 
             try
             {
@@ -438,7 +450,7 @@ namespace Cuvara.UIToolkit.Flow
                     entry.Cancellation?.Cancel();
                     entry.Cancellation?.Dispose();
                     entry.Cancellation = null;
-                    this.retained[entry.Presenter.GetType()] = entry;
+                    this.retained[entry.Screen.GetType()] = entry;
                 }
                 else
                 {
@@ -454,11 +466,11 @@ namespace Cuvara.UIToolkit.Flow
 
             if (!resumeBelow) return;
 
-            if (below.Presenter.State == ScreenLifecycleState.Suspended) this.Resume(below);
+            if (below.Screen.State == ScreenLifecycleState.Suspended) this.Resume(below);
 
-            Activate(below.Presenter);
+            Activate(below.Screen);
             below.View?.Root?.Focus();
-            this.ScreenActivated?.Invoke(below.Presenter);
+            this.ScreenActivated?.Invoke(below.Screen);
         }
 
         #endregion
@@ -470,8 +482,8 @@ namespace Cuvara.UIToolkit.Flow
             entry.View.ViewSurface.SetParent(this.Layers.Hidden);
             entry.View.Hide();
 
-            SetState(entry.Presenter, ScreenLifecycleState.Suspended);
-            SuspendPresenter(entry.Presenter);
+            SetState(entry.Screen, ScreenLifecycleState.Suspended);
+            SuspendScreen(entry.Screen);
         }
 
         private void Resume(ScreenEntry entry)
@@ -479,8 +491,8 @@ namespace Cuvara.UIToolkit.Flow
             entry.View.ViewSurface.SetParent(entry.IsModal ? this.Layers.Overlay : this.Layers.Screen);
             entry.View.Show();
 
-            SetState(entry.Presenter, ScreenLifecycleState.Active);
-            ResumePresenter(entry.Presenter);
+            SetState(entry.Screen, ScreenLifecycleState.Active);
+            ResumeScreen(entry.Screen);
         }
 
         private static void SetPickable(ScreenEntry entry, bool pickable)
@@ -508,7 +520,7 @@ namespace Cuvara.UIToolkit.Flow
             if (this.stack.Count > 0)
             {
                 // The screen on top gets first refusal — a dropdown to close, an edit to confirm.
-                if (BackOnPresenter(this.stack[^1].Presenter)) return true;
+                if (BackOnScreen(this.stack[^1].Screen)) return true;
             }
 
             if (this.stack.Count > 1)
@@ -540,11 +552,11 @@ namespace Cuvara.UIToolkit.Flow
 
         #region State
 
-        public ScreenLifecycleState? StateOf<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter
+        public ScreenLifecycleState? StateOf<TScreen>() where TScreen : class, IUIToolkitScreen
         {
             foreach (var entry in this.stack)
             {
-                if (entry.Presenter is TPresenter) return entry.Presenter.State;
+                if (entry.Screen is TScreen) return entry.Screen.State;
             }
 
             return null;
@@ -552,55 +564,55 @@ namespace Cuvara.UIToolkit.Flow
 
         #endregion
 
-        #region Presenter plumbing
+        #region Screen plumbing
 
-        // The navigator drives presenters through IUIToolkitScreenPresenter, but the members that
-        // open, bind and suspend are internal to the base class so a host cannot call them out of
-        // order. These helpers are where the two meet; each is a no-op for a presenter that
+        // The navigator drives screens through IUIToolkitScreen, but the members that open, bind
+        // and suspend are internal to BaseScreenViewModel so a host cannot call them out of
+        // order. These helpers are where the two meet; each is a no-op for a screen that
         // implements the interface directly rather than deriving from the base.
 
-        private static void Attach(IUIToolkitScreenPresenter presenter, IUIToolkitView view, IScreenNavigator navigator, ScreenOptions options)
+        private static void Attach(IUIToolkitScreen screen, IUIToolkitView view, IScreenNavigator navigator, ScreenOptions options)
         {
-            if (presenter is not IFlowDriven driven) return;
+            if (screen is not IFlowDriven driven) return;
 
             driven.AttachView(view);
             driven.AttachNavigator(navigator);
             driven.SetOptions(options);
         }
 
-        private static void SetState(IUIToolkitScreenPresenter presenter, ScreenLifecycleState state)
+        private static void SetState(IUIToolkitScreen screen, ScreenLifecycleState state)
         {
-            if (presenter is IFlowDriven driven) driven.SetState(state);
+            if (screen is IFlowDriven driven) driven.SetState(state);
         }
 
-        private static UniTask Bind(IUIToolkitScreenPresenter presenter, ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        private static UniTask Bind(IUIToolkitScreen screen, ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
-            return presenter is IFlowDriven driven ? driven.Bind(subscriptions, cancellationToken) : UniTask.CompletedTask;
+            return screen is IFlowDriven driven ? driven.Bind(subscriptions, cancellationToken) : UniTask.CompletedTask;
         }
 
-        private static void Activate(IUIToolkitScreenPresenter presenter)
+        private static void Activate(IUIToolkitScreen screen)
         {
-            if (presenter is IFlowDriven driven) driven.Activate();
+            if (screen is IFlowDriven driven) driven.Activate();
         }
 
-        private static void Deactivate(IUIToolkitScreenPresenter presenter)
+        private static void Deactivate(IUIToolkitScreen screen)
         {
-            if (presenter is IFlowDriven driven) driven.Deactivate();
+            if (screen is IFlowDriven driven) driven.Deactivate();
         }
 
-        private static void SuspendPresenter(IUIToolkitScreenPresenter presenter)
+        private static void SuspendScreen(IUIToolkitScreen screen)
         {
-            if (presenter is IFlowDriven driven) driven.Suspend();
+            if (screen is IFlowDriven driven) driven.Suspend();
         }
 
-        private static void ResumePresenter(IUIToolkitScreenPresenter presenter)
+        private static void ResumeScreen(IUIToolkitScreen screen)
         {
-            if (presenter is IFlowDriven driven) driven.Resume();
+            if (screen is IFlowDriven driven) driven.Resume();
         }
 
-        private static bool BackOnPresenter(IUIToolkitScreenPresenter presenter)
+        private static bool BackOnScreen(IUIToolkitScreen screen)
         {
-            return presenter is IFlowDriven driven && driven.Back();
+            return screen is IFlowDriven driven && driven.Back();
         }
 
         #endregion
@@ -653,8 +665,8 @@ namespace Cuvara.UIToolkit.Flow
             RemoveScrim(entry);
             // Order matters and is not arbitrary: cancel first so anything awaiting the token
             // unwinds, then release subscriptions, then detach the view, then dispose the scope
-            // that owns the presenter. Disposing the scope first would tear the presenter out
-            // from under its own subscriptions.
+            // that owns the screen ViewModel. Disposing the scope first would tear the ViewModel
+            // out from under its own subscriptions.
             try
             {
                 entry.Cancellation?.Cancel();
@@ -705,9 +717,9 @@ namespace Cuvara.UIToolkit.Flow
 
             entry.Scope = null;
 
-            if (entry.Presenter != null) SetState(entry.Presenter, ScreenLifecycleState.Disposed);
+            if (entry.Screen != null) SetState(entry.Screen, ScreenLifecycleState.Disposed);
 
-            entry.Presenter = null;
+            entry.Screen = null;
         }
 
         private void RecordTeardownFailure(ScreenEntry entry, string stage, Exception exception)
@@ -717,7 +729,7 @@ namespace Cuvara.UIToolkit.Flow
             // Named screen, named stage. "An exception during teardown" is not actionable; "X
             // threw while releasing subscriptions" is.
             UnityEngine.Debug.LogError(
-                $"{nameof(ScreenNavigator)}: {entry.Presenter?.GetType().Name ?? "a screen"} threw while {stage}. "
+                $"{nameof(ScreenNavigator)}: {entry.Screen?.GetType().Name ?? "a screen"} threw while {stage}. "
                 + $"Teardown continued. {exception}");
         }
 

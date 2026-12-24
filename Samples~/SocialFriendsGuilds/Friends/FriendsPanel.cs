@@ -1,178 +1,109 @@
 namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 {
-    using System;
-    using System.Collections.Generic;
-    using Cysharp.Threading.Tasks;
+    using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
     using UnityEngine;
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// The Friends tab: an add-friend field, then incoming invites, friends, sent invites and blocked users.
-    /// It talks to <see cref="IFriendsSource"/> and <see cref="ISocialToasts"/> only.
+    /// The Friends tab view: an add-friend field, then incoming invites, friends, sent invites and blocked users.
+    /// It binds to <see cref="FriendsPanelViewModel"/> and holds no state of its own.
     /// </summary>
     /// <remarks>
-    /// One request runs at a time: while it is in flight the whole content is disabled, so a second click
-    /// cannot race the first. Every state change comes back through <see cref="IFriendsSource.Changed"/>.
+    /// The rows are different per state and carry different buttons, so they are built by hand whenever
+    /// <see cref="FriendsPanelViewModel.Entries"/> changes. Their buttons bind to the ViewModel's commands through a
+    /// <see cref="ViewBindings"/> that is replaced on every rebuild.
     /// </remarks>
-    public sealed class FriendsPanel : ISocialPanel
+    public sealed class FriendsPanelView : BaseBindableView<FriendsPanelViewModel>
     {
-        private readonly IFriendsSource source;
-        private readonly ISocialToasts  toasts;
+        /// <summary>The key of the panel's UXML under <c>Resources</c>.</summary>
+        public const string Key = "SocialFriendsGuilds/Friends/FriendsPanel";
 
-        private VisualElement content;
-        private TextField     addField;
-        private Button        inviteButton;
-        private Label         emptyLabel;
-        private Section       incoming;
-        private Section       friends;
-        private Section       sent;
-        private Section       blocked;
+        private readonly VisualElement content;
+        private readonly TextField addField;
+        private readonly Button inviteButton;
+        private readonly Label emptyLabel;
+        private readonly Section incoming;
+        private readonly Section friends;
+        private readonly Section sent;
+        private readonly Section blocked;
 
-        private bool disposed;
-        private bool busy;
-        private int  refreshVersion;
+        private ViewBindings rowBindings;
 
-        public FriendsPanel(IFriendsSource source, ISocialToasts toasts)
+        public FriendsPanelView(VisualTreeAsset asset) : base(asset)
         {
-            this.source = source;
-            this.toasts = toasts;
-        }
+            this.content = this.Root.Q<VisualElement>("friends-content");
+            this.addField = this.Root.Q<TextField>("friends-add-field");
+            this.inviteButton = this.Root.Q<Button>("friends-invite-btn");
+            this.emptyLabel = this.Root.Q<Label>("friends-empty");
+            this.incoming = new Section(this.Root, "friends-incoming", "Incoming invites");
+            this.friends = new Section(this.Root, "friends-friends", "Friends");
+            this.sent = new Section(this.Root, "friends-sent", "Sent invites");
+            this.blocked = new Section(this.Root, "friends-blocked", "Blocked");
 
-        public string          Title   => "Friends";
-        public int             Order   => 0;
-        public SocialPanelSlot Slot    => SocialPanelSlot.Tab;
-        public string          UxmlKey => "SocialFriendsGuilds/Friends/FriendsPanel";
-
-        public void Attach(VisualElement root)
-        {
-            // Detach the previous handlers, then allow requests again: the hub can attach this singleton twice.
-            this.Dispose();
-            this.disposed = false;
-            this.busy     = false;
-
-            this.content      = root.Q<VisualElement>("friends-content");
-            this.addField     = root.Q<TextField>("friends-add-field");
-            this.inviteButton = root.Q<Button>("friends-invite-btn");
-            this.emptyLabel   = root.Q<Label>("friends-empty");
-            this.incoming     = new Section(root, "friends-incoming", "Incoming invites");
-            this.friends      = new Section(root, "friends-friends", "Friends");
-            this.sent         = new Section(root, "friends-sent", "Sent invites");
-            this.blocked      = new Section(root, "friends-blocked", "Blocked");
-
-            this.inviteButton.clicked += this.OnInviteClicked;
+            // Enter in the field behaves like the Invite button. The element lives as long as this view.
             this.addField.RegisterCallback<KeyDownEvent>(this.OnFieldKeyDown);
-            this.source.Changed += this.OnChanged;
-
-            this.RefreshAsync().Forget();
         }
 
-        public void Dispose()
+        protected override void OnBind(FriendsPanelViewModel vm, ViewBindings b)
         {
-            if (this.disposed) return;
+            b.Value(this.addField, nameof(FriendsPanelViewModel.NewFriend));
+            b.Command(this.inviteButton, vm.Invite);
 
-            this.disposed = true;
-            this.source.Changed -= this.OnChanged;
-
-            if (this.inviteButton != null) this.inviteButton.clicked -= this.OnInviteClicked;
-            this.addField?.UnregisterCallback<KeyDownEvent>(this.OnFieldKeyDown);
+            // One request at a time: the whole content is disabled while one is in flight.
+            b.Enabled(this.content, nameof(FriendsPanelViewModel.IsIdle));
+            b.ClassToggle(this.emptyLabel, "cuvara-social-friends-empty--hidden", vm, nameof(FriendsPanelViewModel.IsEmpty), () => !vm.IsEmpty);
+            b.Observe(vm, nameof(FriendsPanelViewModel.Entries), () => this.Rebuild(vm));
         }
 
-        private void OnChanged() => this.RefreshAsync().Forget();
-
-        private void OnInviteClicked()
+        protected override void OnUnbind(FriendsPanelViewModel vm)
         {
-            var text = this.addField.value?.Trim() ?? string.Empty;
-            if (text.Length == 0)
-            {
-                this.toasts.Show("Enter a user name or id.");
-                return;
-            }
-
-            this.RunAsync(() => this.source.AddAsync(text), () => this.addField.value = string.Empty).Forget();
+            this.ReleaseRows();
         }
 
         private void OnFieldKeyDown(KeyDownEvent evt)
         {
             if (evt.keyCode != KeyCode.Return && evt.keyCode != KeyCode.KeypadEnter) return;
 
-            this.OnInviteClicked();
+            this.ViewModel?.Invite.Execute();
             evt.StopPropagation();
         }
 
-        /// <summary>Runs one request with the content disabled, reports a refusal as a toast and always re-enables.</summary>
-        private async UniTaskVoid RunAsync(Func<UniTask<FriendsResult>> request, Action onSuccess = null)
+        private void ReleaseRows()
         {
-            if (this.busy || this.disposed) return;
-
-            this.SetBusy(true);
-            try
-            {
-                var result = await request();
-                if (this.disposed) return;
-
-                if (result.Success) onSuccess?.Invoke();
-                else this.toasts.Show(result.Error);
-            }
-            catch (Exception exception)
-            {
-                if (!this.disposed) this.toasts.Show($"Request failed: {exception.Message}");
-            }
-            finally
-            {
-                if (!this.disposed) this.SetBusy(false);
-            }
+            this.rowBindings?.Dispose();
+            this.rowBindings = null;
         }
 
-        private void SetBusy(bool value)
+        private void Rebuild(FriendsPanelViewModel vm)
         {
-            this.busy = value;
-            this.content.SetEnabled(!value);
-        }
-
-        private async UniTaskVoid RefreshAsync()
-        {
-            // A slow older list must not overwrite a newer one.
-            var version = ++this.refreshVersion;
-
-            IReadOnlyList<FriendEntry> entries;
-            try
-            {
-                entries = await this.source.ListAsync();
-            }
-            catch (Exception exception)
-            {
-                if (!this.disposed) this.toasts.Show($"Could not load friends: {exception.Message}");
-                return;
-            }
-
-            if (this.disposed || version != this.refreshVersion) return;
+            this.ReleaseRows();
+            this.rowBindings = new ViewBindings();
 
             this.incoming.Clear();
             this.friends.Clear();
             this.sent.Clear();
             this.blocked.Clear();
 
-            foreach (var entry in entries)
+            foreach (var entry in vm.Entries)
             {
                 switch (entry.State)
                 {
                     case FriendState.InviteReceived:
                         this.incoming.AddRow(this.BuildRow(entry, false,
-                            ("Accept", "primary", () => this.RunAsync(() => this.source.AcceptAsync(entry.UserId)).Forget()),
-                            ("Decline", null, () => this.RunAsync(() => this.source.RemoveAsync(entry.UserId)).Forget())));
+                            ("Accept", "primary", vm.Accept),
+                            ("Decline", null, vm.Remove)));
                         break;
                     case FriendState.Friend:
                         this.friends.AddRow(this.BuildRow(entry, true,
-                            ("Remove", null, () => this.RunAsync(() => this.source.RemoveAsync(entry.UserId)).Forget()),
-                            ("Block", "danger", () => this.RunAsync(() => this.source.BlockAsync(entry.UserId)).Forget())));
+                            ("Remove", null, vm.Remove),
+                            ("Block", "danger", vm.Block)));
                         break;
                     case FriendState.InviteSent:
-                        this.sent.AddRow(this.BuildRow(entry, false,
-                            ("Cancel", null, () => this.RunAsync(() => this.source.RemoveAsync(entry.UserId)).Forget())));
+                        this.sent.AddRow(this.BuildRow(entry, false, ("Cancel", null, vm.Remove)));
                         break;
                     case FriendState.Blocked:
-                        this.blocked.AddRow(this.BuildRow(entry, false,
-                            ("Unblock", null, () => this.RunAsync(() => this.source.UnblockAsync(entry.UserId)).Forget())));
+                        this.blocked.AddRow(this.BuildRow(entry, false, ("Unblock", null, vm.Unblock)));
                         break;
                 }
             }
@@ -181,12 +112,9 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
             this.friends.Apply();
             this.sent.Apply();
             this.blocked.Apply();
-
-            var empty = this.incoming.Count + this.friends.Count + this.sent.Count + this.blocked.Count == 0;
-            this.emptyLabel.EnableInClassList("cuvara-social-friends-empty--hidden", !empty);
         }
 
-        private VisualElement BuildRow(FriendEntry entry, bool showPresence, params (string Text, string Variant, Action OnClick)[] actions)
+        private VisualElement BuildRow(FriendEntry entry, bool showPresence, params (string Text, string Variant, IUICommand<string> Command)[] actions)
         {
             var row = new VisualElement();
             row.AddToClassList("cuvara-social-friends-row");
@@ -210,11 +138,13 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
                 row.Add(presence);
             }
 
-            foreach (var (text, variant, onClick) in actions)
+            foreach (var (text, variant, command) in actions)
             {
-                var button = new Button(onClick) { text = text };
+                var button = new Button { text = text };
                 button.AddToClassList("cuvara-social-friends-button");
                 if (variant != null) button.AddToClassList("cuvara-social-friends-button--" + variant);
+                var userId = entry.UserId;
+                this.rowBindings.Command(button, command, () => userId);
                 row.Add(button);
             }
 
@@ -225,16 +155,16 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
         private sealed class Section
         {
             private readonly VisualElement root;
-            private readonly Label         title;
+            private readonly Label title;
             private readonly VisualElement rows;
-            private readonly string        heading;
+            private readonly string heading;
 
             public Section(VisualElement parent, string name, string heading)
             {
                 this.heading = heading;
-                this.root    = parent.Q<VisualElement>(name);
-                this.title   = this.root.Q<Label>(name + "-title");
-                this.rows    = this.root.Q<VisualElement>(name + "-rows");
+                this.root = parent.Q<VisualElement>(name);
+                this.title = this.root.Q<Label>(name + "-title");
+                this.rows = this.root.Q<VisualElement>(name + "-rows");
             }
 
             public int Count { get; private set; }

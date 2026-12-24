@@ -111,7 +111,7 @@ Headless imports do not write the window's last-import report. The command resul
 | Images | PNG textures | none | **Reuse.** Diagnostics only |
 | Element names for code | no (layer names dropped) | name-based codegen (`UxmlBindingGenerator`) | **Deferred** (G4): node-id bindings once runtime instance paths are confirmed |
 | Typed view bindings `.uxml.g.cs` | no | yes, enrolled by `.g.cs` existence | **Extend** the existing codegen core and CLI. No new generator |
-| Screen/Presenter scaffolding | no | `ScreenCreatorWizard` | **Extend.** The wizard can target an imported UXML |
+| Screen scaffolding | no | `ScreenCreatorWizard` | **Extend.** The wizard can target an imported UXML |
 | Import report | window only, session-scoped | none | **Build** persistent diagnostics from the manifest and command result |
 | Standards validation | USS parse errors only | CI gates on package USS | **Build** a validator for imported output against package rules |
 | Headless / agent import | yes (Pipeline HTTP) | none | **Build** a thin `Tools~` helper script. No new protocol |
@@ -164,7 +164,7 @@ G7 **Per-game `FigmaProfile` ScriptableObject.**
 
 G8 **Headless import helper** (`Tools~`): a small script that reads the port file and calls `figma_import_url` / `figma_import_status`.
 
-G9 **ScreenCreator source option.** The wizard can create View, Presenter and Model for an existing (imported) UXML instead of writing a new one.
+G9 **ScreenCreator source option.** The wizard can create the screen classes (since 0.12 a ViewModel and a bound View) for an existing (imported) UXML instead of writing a new one.
 
 ## 5. Out of scope / skipped
 
