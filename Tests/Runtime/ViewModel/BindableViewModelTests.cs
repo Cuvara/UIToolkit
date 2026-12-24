@@ -13,7 +13,7 @@ namespace Cuvara.UIToolkit.Tests
     /// The tests that matter most are the negative ones: a base that raised on every write
     /// would pass every "did the event fire" test and still hand the binding system
     /// redundant re-evaluations — the per-frame work the mandatory-notify rule exists to
-    /// avoid. See <c>Documentation~/HYBRID-DATA-BINDING.md</c>.
+    /// avoid. See <c>Documentation~/MVVM.md</c>.
     /// </remarks>
     public class BindableViewModelTests
     {
