@@ -39,7 +39,7 @@ namespace Cuvara.UIToolkit.Flow
         /// </remarks>
         Constructed = 2,
 
-        /// <summary><c>OnBindAsync</c> is running. Asynchronous, calls services, and may fail.</summary>
+        /// <summary><c>OnInitializeAsync</c> is running. Asynchronous, calls services, and may fail.</summary>
         Binding = 3,
 
         /// <summary>Parented into the show layer, running its intro transition.</summary>

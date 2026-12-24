@@ -63,7 +63,7 @@ namespace Cuvara.UIToolkit.Flow
         /// holding expensive derived state (a rendered minimap texture). It buys latency with
         /// memory and with the stale-data hazard.</para>
         ///
-        /// <para><b><c>OnBindAsync</c> re-runs on every push</b> even for a retained screen,
+        /// <para><b><c>OnInitializeAsync</c> re-runs on every push</b> even for a retained screen,
         /// with a fresh <see cref="ScreenSubscriptions"/> (old ones disposed first). This is
         /// what makes double-registration structurally impossible, even under retention.</para>
         /// </remarks>

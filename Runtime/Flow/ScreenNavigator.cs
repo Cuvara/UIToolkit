@@ -25,7 +25,7 @@ namespace Cuvara.UIToolkit.Flow
     /// "what is on top" stops having an answer mid-operation.</para>
     ///
     /// <para><b>A failed open leaves nothing behind.</b> If the asset is missing, the view has no
-    /// usable constructor, the screen ViewModel cannot be resolved, or <c>OnBindAsync</c> throws, the
+    /// usable constructor, the screen ViewModel cannot be resolved, or <c>OnInitializeAsync</c> throws, the
     /// half-built scope is disposed and the stack is untouched. The exception reaches the caller
     /// unchanged. There is no state in which a screen is half-open.</para>
     ///
@@ -69,7 +69,7 @@ namespace Cuvara.UIToolkit.Flow
         /// <remarks>
         /// <b>Without this, disposing mid-bind cancelled nothing.</b> <c>BuildAsync</c> creates
         /// the entry and its <see cref="CancellationTokenSource"/> and then awaits the
-        /// screen's <c>OnBindAsync</c>; the entry only reaches <see cref="stack"/> after
+        /// screen's <c>OnInitializeAsync</c>; the entry only reaches <see cref="stack"/> after
         /// that await returns. So for the whole duration of a bind — which is exactly the
         /// window a slow one occupies — the entry was reachable from nothing, and
         /// <see cref="Dispose"/>, which walks the stack, walked an empty list.
@@ -214,7 +214,7 @@ namespace Cuvara.UIToolkit.Flow
                 ScreenEntry entry;
 
                 // A retained screen is reused: its scope is alive, its view exists, but its
-                // subscriptions are fresh and OnBindAsync re-runs. This is what prevents the
+                // subscriptions are fresh and OnInitializeAsync re-runs. This is what prevents the
                 // stale-data class of bug that retention would otherwise introduce.
                 if (this.retained.Remove(typeof(TScreen), out var retainedEntry))
                 {
@@ -228,7 +228,7 @@ namespace Cuvara.UIToolkit.Flow
                         applyModel?.Invoke(entry.Screen);
 
                         // Old subscriptions are disposed; a fresh set is created so
-                        // OnBindAsync cannot double-register.
+                        // OnInitializeAsync cannot double-register.
                         entry.Subscriptions?.Dispose();
                         entry.Subscriptions = new();
                         entry.Cancellation  = new CancellationTokenSource();

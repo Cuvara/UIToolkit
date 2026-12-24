@@ -3,13 +3,16 @@
 0.13 removes every type of the MVP screen pattern that 0.12 and 0.12.1 marked `[Obsolete]`
 (warning CS0618), together with the types that only they used. MVVM ([MVVM.md](MVVM.md)) is
 the package's only screen pattern. The navigator also drops the word "presenter" from its
-public API: three names change.
+public API: some names and parameter names change.
 
 **Where you are decides the work:**
 
-- **0.12.1 with zero CS0618 warnings** — you only need the renames below, and only where your
-  code names one of the renamed members. Most projects need nothing: `RegisterScreen`,
-  `RegisterPopup`, `PushAsync`, `ReplaceAsync` and `StateOf` keep their call syntax.
+- **0.12.1 with zero CS0618 warnings** — you need the renames below, where your code names a
+  renamed member. Five removed types were never `[Obsolete]`, so they gave no warning:
+  `IPresenterInstantiator`, `MultiTemplateModel`, `IUIToolkitItemView`, `BaseUIToolkitItemView`
+  and `UIToolkitItemViewFactory`. If your code names one, see the compile error table. Most
+  projects need nothing else: `RegisterScreen`, `RegisterPopup`, `PushAsync`, `ReplaceAsync`
+  and `StateOf` keep their call syntax.
 - **0.12.x with CS0618 warnings, or any older version** — move each warned screen and list to
   MVVM on 0.12.1 first ([MIGRATION-0.12.md](MIGRATION-0.12.md)), then upgrade. 0.13 has no
   compatibility layer for the removed types.
@@ -45,12 +48,14 @@ they release the adapter and dispose every row view with the screen's bindings.
 | `ScreenRegistry.PresenterTypes` | `ScreenRegistry.ScreenTypes` |
 | `IScreenNavigator` generic parameter `TPresenter` (`PushAsync`, `ReplaceAsync`, `StateOf`) | `TScreen` |
 | `RegisterScreen` / `RegisterPopup` generic parameter `TPresenter` | `TViewModel` |
+| `ScreenRegistration` constructor parameter `presenterType` | `screenType` |
+| `ScreenRegistry.Register`, `TryGet` and `Get` parameter `presenterType` | `screenType` |
 
-The two generic-parameter renames are source compatible: call sites that let the compiler infer
-or pass the type positionally (`nav.PushAsync<ShopViewModel>()`,
-`builder.RegisterScreen<ShopViewModel, ShopView>("ui/shop")`) compile unchanged. They break only
-code that names the parameter, for example in a `<typeparam name="TPresenter">` XML doc
-comment or a `<see cref="PushAsync{TPresenter}"/>` reference.
+The two generic-parameter renames are source compatible: C# has no named type arguments, so
+`nav.PushAsync<ShopViewModel>()` and `builder.RegisterScreen<ShopViewModel, ShopView>("ui/shop")`
+compile unchanged. The method-parameter renames are not: a call that passes the argument by
+name, such as `registry.Register(presenterType: typeof(ShopViewModel), ...)`, fails with CS1739
+until you write `screenType:`. Positional calls compile unchanged.
 
 `IUIToolkitScreen` is the type of `IScreenNavigator.Top` and of the argument of the
 `ScreenActivated` and `ScreenDeactivated` events. Every `BaseScreenViewModel` and
@@ -71,6 +76,7 @@ comment or a `<see cref="PushAsync{TPresenter}"/>` reference.
 | CS0246 `IUIToolkitScreenPresenter` | renamed | `IUIToolkitScreen` (or `IUIToolkitScreen<TModel>`) |
 | CS1061 `ScreenRegistration` has no `PresenterType` | renamed | `ScreenType` |
 | CS1061 `ScreenRegistry` has no `PresenterTypes` | renamed | `ScreenTypes` |
+| CS1739 no parameter named `presenterType` | parameter renamed | `screenType` |
 
 Tests change with the code: a fake `IXxxView` and a presenter test become direct ViewModel
 assertions, and a row view test can use `FakeBindableView<T>` and
