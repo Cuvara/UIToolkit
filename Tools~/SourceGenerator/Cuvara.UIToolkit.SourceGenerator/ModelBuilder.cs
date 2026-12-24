@@ -85,10 +85,18 @@ namespace Cuvara.UIToolkit.SourceGenerator
             foreach (var member in type.GetMembers())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (member is not IMethodSymbol method || method.MethodKind != MethodKind.Ordinary) continue;
+                if (member is not IMethodSymbol method || IsConstructor(method)) continue;
 
                 var attribute = FindAttribute(method, UICommandAttribute);
                 if (attribute == null) continue;
+
+                if (method.MethodKind != MethodKind.Ordinary)
+                {
+                    // Accessors, operators, finalizers and explicit interface implementations are
+                    // allowed by AttributeTargets.Method but cannot back a command.
+                    diagnostics.Add(Diagnostic("CUVUI005", method.Locations.FirstOrDefault(), method.Name, NotOrdinaryReason(method.MethodKind)));
+                    continue;
+                }
 
                 var command = BuildCommand(type, method, attribute, compilation, existing, generated, properties, diagnostics, cancellationToken);
                 if (command != null) commands.Add(command);
@@ -155,6 +163,17 @@ namespace Cuvara.UIToolkit.SourceGenerator
 
             var propertyName = PropertyName(field.Name);
             if (reason == null && propertyName == null) reason = "its name does not yield a valid property name";
+
+            if (reason == null)
+            {
+                // The generated property is public: a less accessible type would be CS0053 in the
+                // generated file.
+                var lessAccessible = LessAccessibleType(field.Type, type);
+                if (lessAccessible != null)
+                {
+                    reason = "its type uses '" + lessAccessible + "', which is less accessible than the generated public property '" + propertyName + "'";
+                }
+            }
 
             if (reason != null)
             {
@@ -293,6 +312,20 @@ namespace Cuvara.UIToolkit.SourceGenerator
 
         private static string UnsupportedReason(IMethodSymbol method, out bool isAsync, out string parameterType, out bool takesToken)
         {
+            var reason = SignatureReason(method, out isAsync, out var parameter, out takesToken);
+            parameterType = parameter?.ToDisplayString(TypeFormat);
+            if (reason != null || parameter == null) return reason;
+
+            // The command property is public and its type argument is the parameter type: a less
+            // accessible type would be CS0053 in the generated file.
+            var lessAccessible = LessAccessibleType(parameter, method.ContainingType);
+            return lessAccessible == null
+                ? null
+                : "parameter '" + method.Parameters[0].Name + "' uses '" + lessAccessible + "', which is less accessible than the generated public command property";
+        }
+
+        private static string SignatureReason(IMethodSymbol method, out bool isAsync, out ITypeSymbol parameterType, out bool takesToken)
+        {
             isAsync = false;
             parameterType = null;
             takesToken = false;
@@ -313,7 +346,7 @@ namespace Cuvara.UIToolkit.SourceGenerator
             if (method.ReturnsVoid)
             {
                 if (parameters.Length > 1) return "a void method takes at most one parameter";
-                if (parameters.Length == 1) parameterType = parameters[0].Type.ToDisplayString(TypeFormat);
+                if (parameters.Length == 1) parameterType = parameters[0].Type;
 
                 return null;
             }
@@ -330,7 +363,7 @@ namespace Cuvara.UIToolkit.SourceGenerator
                     return null;
                 case 1:
                     if (IsType(parameters[0].Type, CancellationToken)) takesToken = true;
-                    else parameterType = parameters[0].Type.ToDisplayString(TypeFormat);
+                    else parameterType = parameters[0].Type;
 
                     return null;
                 case 2:
@@ -339,7 +372,7 @@ namespace Cuvara.UIToolkit.SourceGenerator
                         return "the second parameter of a UniTask method must be a CancellationToken";
                     }
 
-                    parameterType = parameters[0].Type.ToDisplayString(TypeFormat);
+                    parameterType = parameters[0].Type;
                     takesToken = true;
                     return null;
                 default:
@@ -405,6 +438,34 @@ namespace Cuvara.UIToolkit.SourceGenerator
 
             return null;
         }
+
+        private static string NotOrdinaryReason(MethodKind kind)
+        {
+            switch (kind)
+            {
+                case MethodKind.PropertyGet:
+                case MethodKind.PropertySet:
+                    return "it is a property accessor; [UICommand] applies to ordinary methods of the class";
+                case MethodKind.EventAdd:
+                case MethodKind.EventRemove:
+                case MethodKind.EventRaise:
+                    return "it is an event accessor; [UICommand] applies to ordinary methods of the class";
+                case MethodKind.ExplicitInterfaceImplementation:
+                    return "it is an explicit interface implementation; [UICommand] applies to ordinary methods of the class";
+                case MethodKind.UserDefinedOperator:
+                case MethodKind.Conversion:
+                    return "it is an operator; [UICommand] applies to ordinary methods of the class";
+                case MethodKind.Destructor:
+                    return "it is a finalizer; [UICommand] applies to ordinary methods of the class";
+                default:
+                    return "it is not an ordinary method of the class";
+            }
+        }
+
+        /// <summary>[UICommand] on a local function: the attribute target is Method, so the
+        /// compiler allows it, but a local function cannot back a command.</summary>
+        public static DiagnosticInfo LocalFunctionCommand(ISymbol localFunction) =>
+            Diagnostic("CUVUI005", localFunction.Locations.FirstOrDefault(), localFunction.Name, "it is a local function; [UICommand] applies to ordinary methods of the class");
 
         private static bool HasLifetime(INamedTypeSymbol type, Compilation compilation)
         {
@@ -535,6 +596,137 @@ namespace Cuvara.UIToolkit.SourceGenerator
 
         private static bool IsConstructor(ISymbol member) =>
             member is IMethodSymbol m && (m.MethodKind == MethodKind.Constructor || m.MethodKind == MethodKind.StaticConstructor);
+
+        // ------------------------------------------------------------------ accessibility
+
+        /// <summary>
+        /// The first type in <paramref name="type"/> (itself, a containing type, a type argument
+        /// or an array element type) that is less accessible than a public member of
+        /// <paramref name="owner"/>, as display text; null when there is none. Mirrors the C#
+        /// rule behind CS0053 (Roslyn's AccessCheck.IsAtLeastAsVisibleAs).
+        /// </summary>
+        private static string LessAccessibleType(ITypeSymbol type, INamedTypeSymbol owner)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    return LessAccessibleType(array.ElementType, owner);
+                case IPointerTypeSymbol pointer:
+                    return LessAccessibleType(pointer.PointedAtType, owner);
+                case INamedTypeSymbol named when named.TypeKind != TypeKind.Error:
+                    if (named.ContainingType != null)
+                    {
+                        var fromContaining = LessAccessibleType(named.ContainingType, owner);
+                        if (fromContaining != null) return fromContaining;
+                    }
+
+                    if (!IsAsAccessibleAsPublicMemberOf(named, owner)) return named.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+
+                    foreach (var argument in named.TypeArguments)
+                    {
+                        var fromArgument = LessAccessibleType(argument, owner);
+                        if (fromArgument != null) return fromArgument;
+                    }
+
+                    return null;
+                default:
+                    return null; // type parameters, dynamic, error types: nothing to check
+            }
+        }
+
+        /// <summary>Is the accessibility domain of <paramref name="type"/> at least that of a
+        /// public member declared in <paramref name="owner"/>?</summary>
+        private static bool IsAsAccessibleAsPublicMemberOf(INamedTypeSymbol type, INamedTypeSymbol owner)
+        {
+            var declared = type.DeclaredAccessibility;
+            if (declared == Accessibility.Public) return true;
+
+            var internalAccess = SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, owner.ContainingAssembly)
+                                 || (type.ContainingAssembly != null && owner.ContainingAssembly != null
+                                     && type.ContainingAssembly.GivesAccessTo(owner.ContainingAssembly));
+            var parent = type.ContainingType;
+
+            // The chain the member's domain is made of: the public member in owner, then owner
+            // in its container, and so on out to the namespace. One link that is at least as
+            // restrictive as the type's accessibility is enough.
+            if (IsAtLeastAsRestrictive(declared, parent, Accessibility.Public, owner, internalAccess)) return true;
+            for (var t = owner; t != null; t = t.ContainingType)
+            {
+                if (IsAtLeastAsRestrictive(declared, parent, t.DeclaredAccessibility, t.ContainingType, internalAccess)) return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsAtLeastAsRestrictive(Accessibility declared, INamedTypeSymbol parent, Accessibility link, INamedTypeSymbol linkContainer, bool internalAccess)
+        {
+            var linkIsInternalOrNarrower = link == Accessibility.Private || link == Accessibility.Internal || link == Accessibility.ProtectedAndInternal;
+            switch (declared)
+            {
+                case Accessibility.Internal:
+                    return linkIsInternalOrNarrower && internalAccess;
+                case Accessibility.ProtectedAndInternal:
+                    return linkIsInternalOrNarrower && internalAccess && ProtectedRestricts(parent, link, linkContainer);
+                case Accessibility.Protected:
+                    return ProtectedRestricts(parent, link, linkContainer);
+                case Accessibility.ProtectedOrInternal:
+                    if (parent == null) return false;
+                    switch (link)
+                    {
+                        case Accessibility.Private:
+                            return internalAccess || WithinSubclassOf(linkContainer, parent);
+                        case Accessibility.Internal:
+                        case Accessibility.ProtectedAndInternal:
+                            return internalAccess;
+                        case Accessibility.Protected:
+                            return InheritsFromOrEquals(linkContainer, parent);
+                        case Accessibility.ProtectedOrInternal:
+                            return internalAccess && InheritsFromOrEquals(linkContainer, parent);
+                        default:
+                            return false;
+                    }
+
+                case Accessibility.Private:
+                    if (link != Accessibility.Private || parent == null) return false;
+                    for (var t = linkContainer; t != null; t = t.ContainingType)
+                    {
+                        if (SymbolEqualityComparer.Default.Equals(t.OriginalDefinition, parent.OriginalDefinition)) return true;
+                    }
+
+                    return false;
+                default:
+                    return true; // not a declared accessibility of a type: leave it to the compiler
+            }
+        }
+
+        private static bool ProtectedRestricts(INamedTypeSymbol parent, Accessibility link, INamedTypeSymbol linkContainer)
+        {
+            if (parent == null) return false;
+            if (link == Accessibility.Private) return WithinSubclassOf(linkContainer, parent);
+            if (link == Accessibility.Protected || link == Accessibility.ProtectedAndInternal) return InheritsFromOrEquals(linkContainer, parent);
+
+            return false;
+        }
+
+        private static bool WithinSubclassOf(INamedTypeSymbol container, INamedTypeSymbol parent)
+        {
+            for (var t = container; t != null; t = t.ContainingType)
+            {
+                if (InheritsFromOrEquals(t, parent)) return true;
+            }
+
+            return false;
+        }
+
+        private static bool InheritsFromOrEquals(INamedTypeSymbol type, INamedTypeSymbol baseType)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(t.OriginalDefinition, baseType.OriginalDefinition)) return true;
+            }
+
+            return false;
+        }
 
         // ------------------------------------------------------------------ declarations
 

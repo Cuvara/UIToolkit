@@ -134,7 +134,81 @@ public class Outer // here
             Assert.Contains(reason, diagnostic.GetMessage(), StringComparison.Ordinal);
         }
 
+        [Theory]
+        [InlineData("private Secret value;", "Game.Vm.Secret")]
+        [InlineData("private SecretValue? value;", "Game.Vm.SecretValue")]
+        [InlineData("private Secret[] value;", "Game.Vm.Secret")]
+        [InlineData("private System.Collections.Generic.List<Secret> value;", "Game.Vm.Secret")]
+        [InlineData("private (int Count, Secret Item) value;", "Game.Vm.Secret")]
+        [InlineData("private Hidden value;", "Game.Hidden")]
+        [InlineData("private Hidden.Inner value;", "Game.Hidden")]
+        public void FieldTypeLessAccessibleThanGeneratedProperty(string declaration, string type)
+        {
+            // A public property of that type would be CS0053 in the generated file.
+            var diagnostic = Check(
+                "namespace Game {\ninternal sealed class Hidden { public sealed class Inner { } }\npublic partial class Vm : BindableViewModel {\n    private sealed class Secret { }\n    private struct SecretValue { }\n    [ObservableProperty] " + declaration + " // here\n    [ObservableProperty] private int gems;\n} }",
+                "CUVUI004", "// here", absent: new[] { "this.value" }, present: new[] { "Gems" });
+            Assert.Contains("'" + type + "', which is less accessible than the generated public property 'Value'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
+
         // ---- CUVUI005 ----
+
+        [Theory]
+        [InlineData("private void Go(Secret value) { }")]
+        [InlineData("private void Go(Secret[] value) { }")]
+        [InlineData("private void Go(System.Collections.Generic.List<Hidden> value) { }")]
+        [InlineData("private UniTask Go(Secret value) => default;")]
+        [InlineData("private UniTask Go(Hidden value, CancellationToken cancellationToken) => default;")]
+        public void CommandParameterLessAccessibleThanGeneratedCommand(string declaration)
+        {
+            // The command property is public and its type argument is the parameter type.
+            var diagnostic = Check(
+                "namespace Game {\ninternal sealed class Hidden { }\npublic partial class Vm : BindableViewModel {\n    private sealed class Secret { }\n    [UICommand] " + declaration + " // here\n    [UICommand] private void Stop() { }\n} }",
+                "CUVUI005", "// here", absent: new[] { "GoCommand" }, present: new[] { "StopCommand" });
+            Assert.Contains("parameter 'value' uses", diagnostic.GetMessage(), StringComparison.Ordinal);
+            Assert.Contains("less accessible than the generated public command property", diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
+
+        [Theory]
+        [InlineData("", "public int Count { [UICommand] get => 0; } // here", "property accessor")]
+        [InlineData("", "public int Count { get => 0; [UICommand] set { } } // here", "property accessor")]
+        [InlineData("", "public event System.Action Changed { [UICommand] add { } remove { } } // here", "event accessor")]
+        [InlineData(", System.IDisposable", "[UICommand] void System.IDisposable.Dispose() { } // here", "explicit interface implementation")]
+        [InlineData("", "[UICommand] public static Vm operator +(Vm a, Vm b) => a; // here", "an operator")]
+        [InlineData("", "[UICommand] public static explicit operator int(Vm v) => 0; // here", "an operator")]
+        [InlineData("", "[UICommand] ~Vm() { } // here", "a finalizer")]
+        public void CommandOnMemberThatIsNotAnOrdinaryMethod(string baseList, string declaration, string reason)
+        {
+            // AttributeTargets.Method lets the compiler accept these; the generator must not
+            // ignore them silently.
+            var diagnostic = Check(
+                "namespace Game { public partial class Vm : BindableViewModel" + baseList + " {\n    " + declaration + "\n    [UICommand] private void Stop() { }\n} }",
+                "CUVUI005", "// here", absent: new[] { "get_Count", "set_Count", "add_Changed", "Dispose", "op_", "Finalize" }, present: new[] { "StopCommand" });
+            Assert.Contains(reason, diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void CommandOnLocalFunction()
+        {
+            var diagnostic = Check(
+                @"namespace Game { public partial class Vm : BindableViewModel {
+    private void Run() { [UICommand] void Go() { } Go(); } // here
+    [UICommand] private void Stop() { }
+} }",
+                "CUVUI005", "// here", absent: new[] { "GoCommand" }, present: new[] { "StopCommand" });
+            Assert.Contains("local function", diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void CommandOnLocalFunctionOfAClassWithoutOtherAttributes()
+        {
+            // No class model exists for this class; the diagnostic still comes, and no file.
+            Check(
+                @"namespace Game { public class Plain {
+    private void Run() { [UICommand] void Go() { } Go(); } // here
+} }",
+                "CUVUI005", "// here", absent: new[] { "GoCommand" }, expectFile: false);
+        }
 
         [Theory]
         [InlineData("private static void Go() { }", "static")]

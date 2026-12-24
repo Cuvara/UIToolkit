@@ -26,6 +26,18 @@
     <NoWarn>$(NoWarn);RS2008</NoWarn>
   </PropertyGroup>
 
+  <!-- The shipped DLL must be byte-identical from any commit and any checkout path, so
+       the build.py check mode can compare it with a fresh build. By default the SDK appends the git
+       commit SHA to AssemblyInformationalVersion (0.14.0+<sha>) and queries source control for
+       SourceLink; both are turned off. No PDB is produced (DebugType none), and PathMap hides the
+       checkout path from anything the compiler would otherwise record. -->
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <PathMap>$(MSBuildProjectDirectory)=/_/Cuvara.UIToolkit.SourceGenerator/</PathMap>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Cuvara.UIToolkit.SourceGenerator.Tests" />
   </ItemGroup>

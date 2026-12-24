@@ -42,7 +42,7 @@ namespace Cuvara.UIToolkit.SourceGenerator
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "[ObservableProperty] needs a writable instance field whose name yields a valid property name.");
+            description: "[ObservableProperty] needs a writable instance field whose name yields a valid property name and whose type is at least as accessible as the generated public property.");
 
         public static readonly DiagnosticDescriptor InvalidCommandMethod = new DiagnosticDescriptor(
             "CUVUI005",
@@ -51,7 +51,7 @@ namespace Cuvara.UIToolkit.SourceGenerator
             Category,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "Supported: an instance, non-generic method returning void with zero or one parameter, or returning Cysharp.Threading.Tasks.UniTask with an optional parameter and an optional trailing CancellationToken; no ref, out or in parameters.");
+            description: "Supported: an ordinary instance, non-generic method of the class (not a local function, accessor, operator, finalizer or explicit interface implementation) returning void with zero or one parameter, or returning Cysharp.Threading.Tasks.UniTask with an optional parameter and an optional trailing CancellationToken; no ref, out or in parameters, and a parameter type at least as accessible as the generated public command property.");
 
         public static readonly DiagnosticDescriptor InvalidCanExecute = new DiagnosticDescriptor(
             "CUVUI006",

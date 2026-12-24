@@ -32,10 +32,21 @@ namespace Cuvara.UIToolkit.SourceGenerator
                 static (node, _) => node is VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Parent: FieldDeclarationSyntax } },
                 static (ctx, ct) => ModelBuilder.Build(ctx.TargetSymbol.ContainingType, ctx.SemanticModel.Compilation, ct));
 
+            // Ordinary methods, plus every other member AttributeTargets.Method allows (accessors,
+            // operators, finalizers, explicit interface implementations): the model reports
+            // those as CUVUI005 instead of ignoring them.
             var fromMethods = context.SyntaxProvider.ForAttributeWithMetadataName(
                 ModelBuilder.UICommandAttribute,
-                static (node, _) => node is MethodDeclarationSyntax,
+                static (node, _) => node is (BaseMethodDeclarationSyntax and not ConstructorDeclarationSyntax) or AccessorDeclarationSyntax,
                 static (ctx, ct) => ModelBuilder.Build(ctx.TargetSymbol.ContainingType, ctx.SemanticModel.Compilation, ct));
+
+            // A local function is not a member of the class, so the class model never sees it.
+            var fromLocalFunctions = context.SyntaxProvider.ForAttributeWithMetadataName(
+                ModelBuilder.UICommandAttribute,
+                static (node, _) => node is LocalFunctionStatementSyntax,
+                static (ctx, _) => ModelBuilder.LocalFunctionCommand(ctx.TargetSymbol));
+
+            context.RegisterSourceOutput(fromLocalFunctions, static (spc, diagnostic) => spc.ReportDiagnostic(diagnostic.ToDiagnostic()));
 
             var classes = fromFields.Collect()
                 .Combine(fromMethods.Collect())

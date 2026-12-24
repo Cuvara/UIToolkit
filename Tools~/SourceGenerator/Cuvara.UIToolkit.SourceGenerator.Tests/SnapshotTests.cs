@@ -231,6 +231,50 @@ namespace Game.UI
         }
 
         [Fact]
+        public void LessThanPublicTypesThatAreAccessibleEnough()
+        {
+            // A generated member is public, but its accessibility domain is that of the class:
+            // an internal ViewModel may use internal types, and a ViewModel nested privately in
+            // Outer may use types private or protected in Outer. No CUVUI004/005, no CS0053.
+            const string input = @"
+using System.Collections.Generic;
+using Cuvara.UIToolkit.ViewModel;
+
+namespace Game.UI
+{
+    internal sealed class Hidden { }
+
+    internal partial class InternalViewModel : BindableViewModel
+    {
+        [ObservableProperty] private Hidden hidden;
+        [ObservableProperty] private List<Hidden> all;
+        [UICommand] private void Pick(Hidden value) { }
+    }
+
+    public partial class Outer
+    {
+        private sealed class Secret { }
+
+        protected class Shared { }
+
+        private partial class PrivateViewModel : BindableViewModel
+        {
+            [ObservableProperty] private Secret secret;
+            [ObservableProperty] private Hidden hidden;
+            [UICommand] private void Use(Secret value) { }
+        }
+
+        protected partial class ProtectedViewModel : BindableViewModel
+        {
+            [ObservableProperty] private Shared shared;
+        }
+    }
+}
+";
+            Harness.AssertGenerates(nameof(this.LessThanPublicTypesThatAreAccessibleEnough), input);
+        }
+
+        [Fact]
         public void GenericClass() => Harness.AssertGenerates(nameof(this.GenericClass), GenericClassInput);
 
         [Fact]

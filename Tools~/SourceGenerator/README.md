@@ -56,6 +56,11 @@ python "Tools~/SourceGenerator/build.py"            # build and copy to Runtime/
 python "Tools~/SourceGenerator/build.py" --check    # build and compare; exit 1 when the shipped DLL is stale
 ```
 
+The build is byte-for-byte reproducible from any commit and any checkout path: the project turns
+off the git SHA the SDK would append to `AssemblyInformationalVersion`, turns off SourceLink and
+source-control queries, writes no PDB and maps the project path with `PathMap`. So `--check`
+prints `OK` at every commit until a generator source changes.
+
 `ShippedDllTests` loads `Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll` by path and
 requires it to generate exactly what the project build generates for the main snapshot inputs.
 A generator change committed without a rebuild fails that test. The same test checks that the

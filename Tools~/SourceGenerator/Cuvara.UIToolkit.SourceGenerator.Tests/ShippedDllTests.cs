@@ -42,11 +42,18 @@ namespace Cuvara.UIToolkit.SourceGenerator.Tests
                         string.Join("\n", actual.GeneratorDiagnostics.Select(d => d.ToString())));
                 }
 
-                // And for a misuse, so the diagnostics table is not stale either.
-                const string misuse = "using Cuvara.UIToolkit.ViewModel; namespace G { public class Vm : BindableViewModel { [ObservableProperty] private int gold; } }";
-                Assert.Equal(
-                    Harness.Run(misuse, new ViewModelGenerator()).GeneratorDiagnostics.Select(d => d.ToString()),
-                    Harness.Run(misuse, shipped).GeneratorDiagnostics.Select(d => d.ToString()));
+                // And for misuses, so the diagnostics table is not stale either.
+                var misuses = new[]
+                {
+                    "using Cuvara.UIToolkit.ViewModel; namespace G { public class Vm : BindableViewModel { [ObservableProperty] private int gold; } }",
+                    "using Cuvara.UIToolkit.ViewModel; namespace G { public partial class Vm : BindableViewModel { private class S { } [ObservableProperty] private S secret; [UICommand] private void Go(S value) { } public int N { [UICommand] get => 0; } private void R() { [UICommand] void L() { } L(); } } }",
+                };
+                foreach (var misuse in misuses)
+                {
+                    var expected = Harness.Run(misuse, new ViewModelGenerator()).GeneratorDiagnostics.Select(d => d.ToString()).ToArray();
+                    Assert.NotEmpty(expected);
+                    Assert.Equal(expected, Harness.Run(misuse, shipped).GeneratorDiagnostics.Select(d => d.ToString()));
+                }
             }
             finally
             {
