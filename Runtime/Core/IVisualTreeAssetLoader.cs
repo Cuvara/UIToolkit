@@ -1,6 +1,5 @@
 namespace Cuvara.UIToolkit.Core
 {
-    using System;
     using System.Collections.Generic;
     using Cysharp.Threading.Tasks;
     using UnityEngine.UIElements;
@@ -28,22 +27,5 @@ namespace Cuvara.UIToolkit.Core
         /// <summary>Loads the UXML registered under <paramref name="key"/>.</summary>
         /// <exception cref="KeyNotFoundException">No asset is registered under that key.</exception>
         UniTask<VisualTreeAsset> LoadAsync(string key);
-    }
-
-    /// <summary>Creates presenters. The host binds this to its container.</summary>
-    /// <remarks>
-    /// <para>The collection adapters build one presenter per realized row and have no
-    /// business knowing which DI container — if any — the host uses. In the framework this
-    /// was extracted from, the adapters reached for a container through a static service
-    /// locator, which is both a dependency and the reason those adapters could not be
-    /// exercised without a live scene.</para>
-    ///
-    /// <para>Default to <c>ActivatorPresenterInstantiator</c> when the host has no
-    /// container: a row presenter with a parameterless constructor needs nothing else.</para>
-    /// </remarks>
-    public interface IPresenterInstantiator
-    {
-        /// <summary>Constructs an instance of <paramref name="type"/>.</summary>
-        object Instantiate(Type type);
     }
 }

@@ -29,7 +29,7 @@ namespace Cuvara.UIToolkit.Flow
         Creating = 1,
 
         /// <summary>
-        /// The view exists and the presenter is resolved; nothing has been bound yet.
+        /// The view exists and the screen ViewModel is resolved; nothing has been bound yet.
         /// </summary>
         /// <remarks>
         /// There is no "ready to use" flag anywhere in this package, and this state is why one is
@@ -63,7 +63,7 @@ namespace Cuvara.UIToolkit.Flow
         /// <summary>Running its outro transition and detaching. Terminal — a screen never leaves this except to <see cref="Disposed"/>.</summary>
         Closing = 7,
 
-        /// <summary>The scope is disposed. Presenter, view, subscriptions and screen services are all released. Terminal and final.</summary>
+        /// <summary>The scope is disposed. ViewModel, view, subscriptions and screen services are all released. Terminal and final.</summary>
         Disposed = 8,
     }
 }

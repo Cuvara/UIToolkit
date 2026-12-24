@@ -8,21 +8,36 @@ namespace Cuvara.UIToolkit.Collections
 
     /// <summary>
     /// Heterogeneous rows of <see cref="BaseBindableItemView{TItem}"/>, each kind with its own
-    /// view factory, over one virtualizing <see cref="ListView"/>. The MVVM replacement for
-    /// <see cref="UIToolkitMultiTemplateListAdapter{TModel,TView,TPresenter}"/>.
+    /// view factory, over one virtualizing <see cref="ListView"/>.
     /// </summary>
     /// <remarks>
     /// <para>Bind it from a View with <c>ViewBindings.MultiTemplateList</c>. The row ViewModels
     /// share a base type <typeparamref name="TItem"/>; <c>templateOf</c> maps each one to a key
     /// into <c>itemViewFactories</c>, and every kind's view derives from
     /// <c>BaseBindableItemView&lt;TItem&gt;</c> (it downcasts <c>Item</c> itself). A row model
-    /// needs no view or presenter type of its own — the factory is the only place a view is
+    /// needs no view type of its own — the factory is the only place a view is
     /// named.</para>
     ///
-    /// <para><b>Shape: an empty shell plus per-key pools</b>, the choice the presenter-based
-    /// adapter documents. <c>makeItem</c> returns a bare container; binding a row either
-    /// rebinds the view the shell already holds (same key) or returns that view to its key's
-    /// pool and takes one from the pool the new row wants, building it with the factory only
+    /// <para><b>The awkward case, and the shape chosen for it.</b> A <see cref="ListView"/>
+    /// has exactly ONE <c>makeItem</c>, so the obvious readings of "heterogeneous rows" have
+    /// to be weighed:</para>
+    ///
+    /// <list type="number">
+    /// <item><description><b>A superset element with toggled <c>display</c></b> — clone
+    /// every kind into every row and show one. Rejected: the cost is
+    /// <i>kinds × pooled elements</i>, so adding a fourth row kind makes every existing row
+    /// heavier whether or not it is ever that kind, and the hidden subtrees still take part
+    /// in style resolution.</description></item>
+    /// <item><description><b><see cref="TreeView"/></b> — rejected. <c>TreeView</c> models
+    /// <i>hierarchy</i>: expand/collapse state, indentation, an id per item. It has the same
+    /// single <c>makeItem</c>, so it does not solve heterogeneity and costs a flat list a data
+    /// model it has no use for.</description></item>
+    /// <item><description><b>An empty shell plus per-key pools</b> — chosen.</description></item>
+    /// </list>
+    ///
+    /// <para><b>Shape: an empty shell plus per-key pools.</b> <c>makeItem</c> returns a bare
+    /// container; binding a row either rebinds the view the shell already holds (same key) or
+    /// returns that view to its key's pool and takes one from the pool the new row wants, building it with the factory only
     /// when the pool is empty. Cost is bounded by what is on screen, and a scroll through a run
     /// of same-kind rows never touches the pools.</para>
     ///
@@ -32,8 +47,12 @@ namespace Cuvara.UIToolkit.Collections
     /// elements whenever it rebuilds and the views are still good for the next build.</para>
     ///
     /// <para>Virtualization is <see cref="CollectionVirtualizationMethod.DynamicHeight"/>
-    /// unless <c>fixedItemHeight</c> is given, because rows of different kinds have different
-    /// heights. See the presenter-based adapter for the full argument.</para>
+    /// unless <c>fixedItemHeight</c> is given, and this is the deliberate exception to the
+    /// fixed-height rule the grid follows. Rows of different kinds have different heights —
+    /// that is what makes them different kinds — and <c>FixedHeight</c> can express exactly one
+    /// height for the whole list. The dynamic path is slower; it is used because the
+    /// alternative is wrong. A caller whose kinds genuinely share a height can pass
+    /// <c>fixedItemHeight</c> and get the fast path back.</para>
     /// </remarks>
     /// <typeparam name="TItem">The shared row ViewModel base type.</typeparam>
     /// <typeparam name="TItemView">The shared row view base type.</typeparam>

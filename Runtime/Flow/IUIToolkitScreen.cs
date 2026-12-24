@@ -12,12 +12,12 @@ namespace Cuvara.UIToolkit.Flow
     /// genuinely confusable with the one in the framework this package replaces.</para>
     ///
     /// <para><b>The navigator drives screens through this and nothing else.</b> It never sees a
-    /// concrete presenter type, never sees the model, and never sees the view except as an
+    /// concrete screen ViewModel type, never sees the model, and never sees the view except as an
     /// <see cref="IUIToolkitView"/> it can parent. Everything that actually opens, binds and
-    /// closes is on the base class as internal members, so a host cannot call them out of order
-    /// and a screen author never sees them at all.</para>
+    /// closes is on <see cref="BaseScreenViewModel"/> as internal members, so a host cannot call
+    /// them out of order and a screen author never sees them at all.</para>
     /// </remarks>
-    public interface IUIToolkitScreenPresenter
+    public interface IUIToolkitScreen
     {
         /// <summary>Where this screen is in its lifecycle.</summary>
         ScreenLifecycleState State { get; }
@@ -32,13 +32,13 @@ namespace Cuvara.UIToolkit.Flow
     /// <summary>A screen that is opened with a model.</summary>
     /// <remarks>
     /// Separate from the non-generic form rather than folded into it with a nullable model, so
-    /// that <c>PushAsync&lt;TPresenter&gt;()</c> and
-    /// <c>PushAsync&lt;TPresenter, TModel&gt;(model)</c> are distinguished by the compiler.
+    /// that <c>PushAsync&lt;TScreen&gt;()</c> and
+    /// <c>PushAsync&lt;TScreen, TModel&gt;(model)</c> are distinguished by the compiler.
     /// Pushing a model-taking screen without its model is then not something you can write, as
     /// opposed to something that fails at runtime with a null.
     /// </remarks>
     /// <typeparam name="TModel">The screen's input. Plain data; the flow never inspects it.</typeparam>
-    public interface IUIToolkitScreenPresenter<in TModel> : IUIToolkitScreenPresenter
+    public interface IUIToolkitScreen<in TModel> : IUIToolkitScreen
     {
     }
 }
