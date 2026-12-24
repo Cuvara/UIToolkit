@@ -259,7 +259,7 @@ sink → ViewModel path involves no UI type. Reference: `Samples~/EcsHud`.
 | ViewModel lifecycle (`OnInitializeAsync`, `Nav`, `Lifetime`) | push through a `ScreenNavigator` built with `Cuvara.UIToolkit.TestSupport` fakes — `Tests/Runtime/Flow/ScreenViewModelTests.cs` | Editor (loads a UXML) |
 | Wiring (does a `Set` reach the element, does a field write back, does a click run the command) | `[UnityTest]` on a live `UIDocument` — `Tests/Runtime/ViewModel/ViewBindingsTests.cs` | a PlayMode panel: bindings apply only inside a panel's update loop |
 | Leaks | `view.Bindings.LiveCount` and `ScreenSubscriptions.LiveCount` are zero after unbind / close | nothing |
-| A host or navigator that binds views (without a UXML) | `FakeBindableView<TViewModel>` (`Cuvara.UIToolkit.TestSupport`): an `IBindableView` that records `BindTo` / `Unbind` (`Calls`, `BindCount`, `UnbindCount`, `BoundViewModel`, `IsBound`); give it an empty `VisualTreeAsset` | Editor (an empty `VisualTreeAsset`) |
+| A host or navigator that binds views (without a UXML) | `FakeBindableView<TViewModel>` (`Cuvara.UIToolkit.TestSupport`): an `IBindableView` that records `BindTo` / `Unbind` (`Calls`, `BindCount`, `UnbindCount`, `BoundViewModel`, `IsBound`); give it an empty `VisualTreeAsset`, and in a `ScreenNavigator` use `VisualElementViewLayer` layers (its surface is a VisualElement) | Editor (an empty `VisualTreeAsset`) |
 | Release check | `ViewBindingsAssertions.AssertReleased(view.Bindings)` throws unless the bindings are disposed and `LiveCount == 0` | nothing |
 
 ## Generating a screen

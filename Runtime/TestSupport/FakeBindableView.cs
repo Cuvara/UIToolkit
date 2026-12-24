@@ -16,7 +16,8 @@ namespace Cuvara.UIToolkit.TestSupport
     /// <para>It is a <see cref="BaseUIToolkitView"/> with the <c>(VisualTreeAsset)</c> constructor
     /// <c>UIToolkitViewFactory</c> needs, so a <c>ScreenNavigator</c> can host it without any UXML
     /// file: register it as a screen's view type and have the loader return an empty
-    /// <c>ScriptableObject.CreateInstance&lt;VisualTreeAsset&gt;()</c>.</para>
+    /// <c>ScriptableObject.CreateInstance&lt;VisualTreeAsset&gt;()</c>. Its surface is a VisualElement,
+    /// so give the navigator <c>VisualElementViewLayer</c> layers (over plain, unattached elements).</para>
     /// </remarks>
     /// <typeparam name="TViewModel">The ViewModel type the view declares it binds to.</typeparam>
     public sealed class FakeBindableView<TViewModel> : BaseUIToolkitView, IBindableView
