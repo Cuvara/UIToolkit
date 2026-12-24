@@ -2,6 +2,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
 {
     using System.Collections;
     using System.Collections.Generic;
+    using Cysharp.Threading.Tasks;
     using NUnit.Framework;
     using UnityEngine;
     using UnityEngine.TestTools;
@@ -19,9 +20,16 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
     /// which installs after the scope's own <c>Configure</c>, so its <see cref="IChatSource"/> is the last
     /// registration and wins. No sample file changes.</para>
     ///
-    /// <para>A tab is clicked with a <see cref="ClickEvent"/> (the presenter listens for it on a plain element)
-    /// and a button with a <see cref="NavigationSubmitEvent"/> (what a gamepad or keyboard activation sends,
-    /// and what a <see cref="Button"/>'s <c>clicked</c> reacts to), neither of which needs layout.</para>
+    /// <para>The screen is a <see cref="SocialChatViewModel"/> shown by a <see cref="SocialChatView"/>. A tab is
+    /// clicked with a <see cref="ClickEvent"/> (the view listens for it on a plain element) and a button with a
+    /// <see cref="NavigationSubmitEvent"/> (what a gamepad or keyboard activation sends, and what a
+    /// <see cref="Button"/>'s <c>clicked</c> reacts to), neither of which needs layout.</para>
+    ///
+    /// <para>Two kinds of state reach the elements. The ViewModel's commands, the message list (a
+    /// <c>BindableList</c> of <see cref="ChatLineViewModel"/>) and the USS class toggles apply at once. Every
+    /// <c>DataBinding</c> (label text, the input and peer field values, the input's enabled state) applies
+    /// only inside the panel's update loop, so a test that reads one of those, or that types before it
+    /// presses Send, yields a few frames first. That is why these are <c>[UnityTest]</c>s.</para>
     /// </remarks>
     public sealed class SocialChatScreenTests
     {
@@ -68,6 +76,9 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             while (!this.IsScreenReady() && Time.realtimeSinceStartup < deadline) yield return null;
 
             Assert.IsTrue(this.IsScreenReady(), "The chat screen did not open within 5 s of booting the sample.");
+
+            // The screen is bound: let the first binding pass put the initial values (counter, peer field) on the elements.
+            yield return UniTask.ToCoroutine(async () => await Settle());
         }
 
         [UnityTearDown]
@@ -77,7 +88,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
 
             // Destroying the host removes the UIDocument, the RootUIDocument, the scope (which disposes the
             // container) and, through the bootstrap's OnDestroy, the created PanelSettings.
-            if (this.host != null) Object.Destroy(this.host);
+            if (this.host != null) UnityEngine.Object.Destroy(this.host);
 
             yield return null;
 
@@ -96,7 +107,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
 
             var tab = this.root?.Q<VisualElement>("tab-zone");
 
-            // The presenter marks the Zone tab active last, at the end of its bind.
+            // The ViewModel marks the Zone tab active at the end of its initialization, once the view is bound.
             return tab != null && tab.ClassListContains(ActiveTabClass);
         }
 
@@ -104,10 +115,10 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
 
         #region Tabs
 
-        [Test]
-        public void Zone_tab_shows_only_zone_messages()
+        [UnityTest]
+        public IEnumerator Zone_tab_shows_only_zone_messages() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Zone);
+            await this.OpenTab(ChatChannel.Zone);
 
             CollectionAssert.AreEqual(new[] { "zone one", "zone two" }, this.Texts());
 
@@ -116,12 +127,12 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             this.service.Push(FakeSocialChatService.Party, "Rue", "party live, not for this tab");
 
             CollectionAssert.AreEqual(new[] { "zone one", "zone two", "zone live" }, this.Texts());
-        }
+        });
 
-        [Test]
-        public void Party_tab_shows_only_party_messages()
+        [UnityTest]
+        public IEnumerator Party_tab_shows_only_party_messages() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Party);
+            await this.OpenTab(ChatChannel.Party);
 
             CollectionAssert.AreEqual(new[] { "party one" }, this.Texts());
 
@@ -131,12 +142,12 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             CollectionAssert.AreEqual(new[] { "party one", "party live" }, this.Texts());
             Assert.IsTrue(this.Tab(ChatChannel.Party).ClassListContains(ActiveTabClass));
             Assert.IsFalse(this.Tab(ChatChannel.Zone).ClassListContains(ActiveTabClass));
-        }
+        });
 
-        [Test]
-        public void Guild_tab_shows_only_guild_messages()
+        [UnityTest]
+        public IEnumerator Guild_tab_shows_only_guild_messages() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Guild);
+            await this.OpenTab(ChatChannel.Guild);
 
             CollectionAssert.AreEqual(new[] { "guild one" }, this.Texts());
 
@@ -144,12 +155,12 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             this.service.Push(FakeSocialChatService.Zone, "Tobin", "zone live, not for this tab");
 
             CollectionAssert.AreEqual(new[] { "guild one", "guild live" }, this.Texts());
-        }
+        });
 
-        [Test]
-        public void Whisper_tab_shows_only_the_conversation_with_the_peer_on_screen()
+        [UnityTest]
+        public IEnumerator Whisper_tab_shows_only_the_conversation_with_the_peer_on_screen() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Whisper);
+            await this.OpenTab(ChatChannel.Whisper);
 
             var peer = this.Q<TextField>("peer-field");
             Assert.AreEqual("Mira", peer.value, "The Whisper tab starts on the source's default peer.");
@@ -161,20 +172,22 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
 
             CollectionAssert.AreEqual(new[] { "whisper from Mira", "Mira again" }, this.Texts());
 
-            // Typing another peer name switches the conversation.
+            // Typing another peer name switches the conversation: the field writes it back to the ViewModel on the next binding pass.
             peer.value = "Tobin";
+            await Settle();
 
             CollectionAssert.AreEqual(new[] { "whisper from Tobin" }, this.Texts());
-        }
+        });
 
-        [Test]
-        public void Message_on_a_hidden_tab_raises_its_badge_and_opening_the_tab_clears_it()
+        [UnityTest]
+        public IEnumerator Message_on_a_hidden_tab_raises_its_badge_and_opening_the_tab_clears_it() => UniTask.ToCoroutine(async () =>
         {
             var partyBadge = this.Q<Label>("tab-party-badge");
             Assert.IsTrue(partyBadge.ClassListContains(BadgeHiddenClass), "No badge before anything arrives.");
 
             this.service.Push(FakeSocialChatService.Party, "Rue", "party badge one");
             this.service.Push(FakeSocialChatService.Party, "Rue", "party badge two");
+            await Settle();
 
             Assert.IsFalse(partyBadge.ClassListContains(BadgeHiddenClass));
             Assert.AreEqual("2", partyBadge.text);
@@ -182,23 +195,23 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             // The visible Zone list did not change.
             CollectionAssert.AreEqual(new[] { "zone one", "zone two" }, this.Texts());
 
-            this.OpenTab(ChatChannel.Party);
+            await this.OpenTab(ChatChannel.Party);
 
             Assert.IsTrue(partyBadge.ClassListContains(BadgeHiddenClass));
             CollectionAssert.AreEqual(new[] { "party one", "party badge one", "party badge two" }, this.Texts());
-        }
+        });
 
         #endregion
 
         #region Sending
 
-        [Test]
-        public void Send_delivers_to_the_active_channel_and_clears_the_input()
+        [UnityTest]
+        public IEnumerator Send_delivers_to_the_active_channel_and_clears_the_input() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Guild);
+            await this.OpenTab(ChatChannel.Guild);
 
-            this.Type("hello guild");
-            this.PressSend();
+            await this.Type("hello guild");
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.Accepted.Count);
             Assert.AreEqual(FakeSocialChatService.Guild, this.service.Accepted[0].Channel);
@@ -211,29 +224,29 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             Assert.AreEqual(string.Empty, this.Q<TextField>("chat-input").value);
             Assert.AreEqual("0/200", this.Q<Label>("char-counter").text);
             Assert.IsTrue(this.Q<Label>("feedback").ClassListContains(FeedbackHidden));
-        }
+        });
 
-        [Test]
-        public void Whisper_send_goes_to_the_peer_channel()
+        [UnityTest]
+        public IEnumerator Whisper_send_goes_to_the_peer_channel() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Whisper);
+            await this.OpenTab(ChatChannel.Whisper);
 
-            this.Type("psst");
-            this.PressSend();
+            await this.Type("psst");
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.Accepted.Count);
             Assert.AreEqual(FakeSocialChatService.Whisper("Mira"), this.service.Accepted[0].Channel);
 
             CollectionAssert.AreEqual(new[] { "whisper from Mira", "psst" }, this.Texts());
-        }
+        });
 
-        [Test]
-        public void Banned_word_is_masked_and_the_sender_is_told()
+        [UnityTest]
+        public IEnumerator Banned_word_is_masked_and_the_sender_is_told() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Zone);
+            await this.OpenTab(ChatChannel.Zone);
 
-            this.Type("Well DaRn it");
-            this.PressSend();
+            await this.Type("Well DaRn it");
+            await this.PressSend();
 
             Assert.AreEqual("Well **** it", this.service.Accepted[0].Text, "The service receives the masked text only.");
 
@@ -245,41 +258,43 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             Assert.IsFalse(feedback.ClassListContains(FeedbackHidden));
             Assert.IsTrue(feedback.ClassListContains(FeedbackWarn));
             StringAssert.Contains("filtered", feedback.text);
-        }
+        });
 
         #endregion
 
         #region Send failure
 
-        [Test]
-        public void Send_failure_on_a_whisper_shows_feedback_and_appends_nothing()
+        [UnityTest]
+        public IEnumerator Send_failure_on_a_whisper_shows_feedback_and_appends_nothing() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Whisper);
+            await this.OpenTab(ChatChannel.Whisper);
 
             this.Q<TextField>("peer-field").value = "Ghost";
-            this.Type("anyone there");
+            await Settle();
+
+            await this.Type("anyone there");
             this.service.FailNextSend(FakeSocialErrorCode.NotFound);
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.SendAttempts, "The service was asked once.");
             Assert.AreEqual(0, this.service.Accepted.Count);
             Assert.IsEmpty(this.Items(), "A failed send is not shown as a message.");
             Assert.AreEqual("anyone there", this.Q<TextField>("chat-input").value, "The typed text stays so the player can retry.");
             this.AssertFeedbackShown();
-        }
+        });
 
-        [Test]
-        public void Send_failure_on_zone_shows_feedback_appends_nothing_and_the_next_send_works()
+        [UnityTest]
+        public IEnumerator Send_failure_on_zone_shows_feedback_appends_nothing_and_the_next_send_works() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Zone);
+            await this.OpenTab(ChatChannel.Zone);
 
             var before = this.Texts();
 
-            this.Type("am I muted");
+            await this.Type("am I muted");
             this.service.FailNextSend(FakeSocialErrorCode.Muted);
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.SendAttempts);
             Assert.AreEqual(0, this.service.Accepted.Count);
@@ -288,13 +303,13 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             this.AssertFeedbackShown();
 
             // The failure was one-shot: pressing Send again delivers, appends and clears the feedback.
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.Accepted.Count);
             Assert.AreEqual("am I muted", this.Texts()[before.Count]);
             Assert.IsTrue(this.Q<Label>("feedback").ClassListContains(FeedbackHidden));
             Assert.AreEqual(string.Empty, this.Q<TextField>("chat-input").value);
-        }
+        });
 
         private void AssertFeedbackShown()
         {
@@ -309,15 +324,17 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
         #region Rate limit
 
         [UnityTest]
-        public IEnumerator Rate_limit_blocks_the_send_shows_the_wait_and_lifts_after_it()
+        public IEnumerator Rate_limit_blocks_the_send_shows_the_wait_and_lifts_after_it() => UniTask.ToCoroutine(async () =>
         {
-            this.OpenTab(ChatChannel.Zone);
-            this.service.LimitSends(2, 0.8);
+            await this.OpenTab(ChatChannel.Zone);
 
-            this.Type("first");
-            this.PressSend();
-            this.Type("second");
-            this.PressSend();
+            // The window is long enough that the few frames each step below takes cannot let the first send expire.
+            this.service.LimitSends(2, 1.5);
+
+            await this.Type("first");
+            await this.PressSend();
+            await this.Type("second");
+            await this.PressSend();
 
             Assert.AreEqual(2, this.service.Accepted.Count);
 
@@ -326,8 +343,8 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             var send   = this.Q<Button>("btn-send");
             var fb     = this.Q<Label>("feedback");
 
-            this.Type("third");
-            this.PressSend();
+            await this.Type("third");
+            await this.PressSend();
 
             Assert.AreEqual(3, this.service.SendAttempts, "The third send reached the service.");
             Assert.AreEqual(2, this.service.Accepted.Count, "The service refused it.");
@@ -339,71 +356,71 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             Assert.IsTrue(fb.ClassListContains(FeedbackError));
             StringAssert.StartsWith("Rate limited: wait", fb.text);
 
-            // A press while disabled-by-cooldown must not reach the service again.
-            this.PressSend();
+            // A press while the cooldown holds must not reach the service again.
+            await this.PressSend();
             Assert.AreEqual(3, this.service.SendAttempts);
 
-            var deadline = Time.realtimeSinceStartup + 4f;
+            var deadline = Time.realtimeSinceStartup + 5f;
 
-            while (!input.enabledSelf && Time.realtimeSinceStartup < deadline) yield return null;
+            while (!input.enabledSelf && Time.realtimeSinceStartup < deadline) await UniTask.Yield();
 
-            Assert.IsTrue(input.enabledSelf, "The cooldown ended within 4 s.");
+            Assert.IsTrue(input.enabledSelf, "The cooldown ended within 5 s.");
             Assert.IsTrue(send.enabledSelf);
             Assert.IsTrue(fb.ClassListContains(FeedbackHidden), "The wait message is cleared when the limit lifts.");
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(3, this.service.Accepted.Count, "After the wait the kept text goes out.");
             Assert.AreEqual("third", this.Texts()[before.Count]);
-        }
+        });
 
         #endregion
 
         #region Counter
 
-        [Test]
-        public void Counter_follows_the_typed_length()
+        [UnityTest]
+        public IEnumerator Counter_follows_the_typed_length() => UniTask.ToCoroutine(async () =>
         {
             var counter = this.Q<Label>("char-counter");
 
             Assert.AreEqual("0/200", counter.text);
 
-            this.Type("hello");
+            await this.Type("hello");
             Assert.AreEqual("5/200", counter.text);
             Assert.IsFalse(counter.ClassListContains(CounterOverClass));
 
-            this.Type(string.Empty);
+            await this.Type(string.Empty);
             Assert.AreEqual("0/200", counter.text);
-        }
+        });
 
-        [Test]
-        public void Exactly_200_units_is_within_the_limit_and_sends()
+        [UnityTest]
+        public IEnumerator Exactly_200_units_is_within_the_limit_and_sends() => UniTask.ToCoroutine(async () =>
         {
             var counter = this.Q<Label>("char-counter");
 
-            this.Type(new string('a', ChatLimits.MaxMessageLength));
+            await this.Type(new string('a', ChatLimits.MaxMessageLength));
 
             Assert.AreEqual("200/200", counter.text);
             Assert.IsFalse(counter.ClassListContains(CounterOverClass));
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.Accepted.Count);
             Assert.AreEqual(ChatLimits.MaxMessageLength, this.service.Accepted[0].Text.Length);
-        }
+        });
 
-        [Test]
-        public void More_than_200_units_marks_the_counter_and_blocks_the_send()
+        [UnityTest]
+        public IEnumerator More_than_200_units_marks_the_counter_and_blocks_the_send() => UniTask.ToCoroutine(async () =>
         {
             var counter = this.Q<Label>("char-counter");
             var before  = this.Texts();
 
-            this.Type(new string('b', ChatLimits.MaxMessageLength + 1));
+            await this.Type(new string('b', ChatLimits.MaxMessageLength + 1));
 
             Assert.AreEqual("201/200", counter.text);
             Assert.IsTrue(counter.ClassListContains(CounterOverClass));
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(0, this.service.SendAttempts, "An over-long message is refused before the service is asked.");
             CollectionAssert.AreEqual(before, this.Texts());
@@ -414,19 +431,29 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             StringAssert.StartsWith("Message too long: 201/200", fb.text);
 
             // Trimming back to the limit clears the mark and lets it through.
-            this.Type(new string('b', ChatLimits.MaxMessageLength));
+            await this.Type(new string('b', ChatLimits.MaxMessageLength));
 
             Assert.AreEqual("200/200", counter.text);
             Assert.IsFalse(counter.ClassListContains(CounterOverClass));
 
-            this.PressSend();
+            await this.PressSend();
 
             Assert.AreEqual(1, this.service.Accepted.Count);
-        }
+        });
 
         #endregion
 
         #region Helpers
+
+        /// <summary>
+        /// Yields frames so the panel's binding updater runs: a ViewModel change reaches a bound element, and an
+        /// edited field reaches the ViewModel and back. The package's own binding tests settle for the same three
+        /// frames; one more covers a field edit that triggers a ViewModel change.
+        /// </summary>
+        private static async UniTask Settle()
+        {
+            for (var i = 0; i < 4; ++i) await UniTask.Yield();
+        }
 
         private T Q<T>(string name) where T : VisualElement
         {
@@ -448,37 +475,51 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
             }
         }
 
-        private void OpenTab(ChatChannel channel)
+        private async UniTask OpenTab(ChatChannel channel)
         {
             var tab = this.Tab(channel);
 
-            using var click = ClickEvent.GetPooled();
-            click.target = tab;
-            tab.SendEvent(click);
+            using (var click = ClickEvent.GetPooled())
+            {
+                click.target = tab;
+                tab.SendEvent(click);
+            }
 
+            // The class toggle is applied by the ViewModel's change notification, at once.
             Assert.IsTrue(tab.ClassListContains(ActiveTabClass), $"The {channel} tab did not become active.");
+
+            // The badge text and the peer field are data bindings.
+            await Settle();
         }
 
-        private void Type(string text)
+        /// <summary>Sets the input field and waits until the ViewModel has taken the text, so a Send that follows reads it.</summary>
+        private async UniTask Type(string text)
         {
             this.Q<TextField>("chat-input").value = text;
+
+            await Settle();
         }
 
-        private void PressSend()
+        private async UniTask PressSend()
         {
             var button = this.Q<Button>("btn-send");
 
-            using var submit = NavigationSubmitEvent.GetPooled();
-            submit.target = button;
-            button.SendEvent(submit);
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = button;
+                button.SendEvent(submit);
+            }
+
+            // What the send did to the input, the counter and the feedback text is applied by the next binding pass.
+            await Settle();
         }
 
-        /// <summary>The models the list shows, read from its items source: no layout needed.</summary>
-        private List<ChatMessage> Items()
+        /// <summary>The row ViewModels the list shows, read from its items source: no layout needed.</summary>
+        private List<ChatLineViewModel> Items()
         {
-            var result = new List<ChatMessage>();
+            var result = new List<ChatLineViewModel>();
 
-            foreach (var item in this.Q<ListView>("message-list").itemsSource) result.Add((ChatMessage)item);
+            foreach (var item in this.Q<ListView>("message-list").itemsSource) result.Add((ChatLineViewModel)item);
 
             return result;
         }
@@ -487,7 +528,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat.Tests
         {
             var texts = new List<string>();
 
-            foreach (var message in this.Items()) texts.Add(message.Text);
+            foreach (var line in this.Items()) texts.Add(line.Text);
 
             return texts;
         }

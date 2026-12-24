@@ -101,7 +101,11 @@ They import with the sample and need no extra setup.
 They boot the real screen through `SocialChatSampleBootstrap` and replace `FakeChatSource` with an adapter
 (`FakeSocialChatSource`) over a fake social chat service (`FakeSocialChatService`). The service copies the shape of
 a chat client API (channel ids, a `MessageReceived` event, an async send that throws an error with a code); it
-references no other package. The tests cover:
+references no other package. They drive the real `SocialChatViewModel` through its `SocialChatView`: a click on a
+tab element, a submit on the Send button, a value typed into the input and peer fields, and a read of the message
+list's `ChatLineViewModel` rows. ViewModel commands, the list and USS class toggles apply at once; label text,
+field values and the input's enabled state are `DataBinding`s that the panel applies in its update loop, so the
+tests are `[UnityTest]`s that yield a few frames before they read those. The tests cover:
 
 - each of the Zone, Party, Guild and Whisper tabs shows the messages of its own channel only, and a message on a
   hidden tab raises that tab's badge;

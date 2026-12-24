@@ -156,9 +156,14 @@ need no change in the importing project.
 | Fake backend | A fake social chat service shaped like Netcode's client chat API, registered behind the sample's own `IChatSource` in place of `FakeChatSource`. It pushes messages per channel and can simulate a send failure and a rate limit. The tests do not reference Netcode. |
 | Cases | the zone, party, guild and whisper tabs, a send failure, a rate limit (the cooldown line and the disabled input) and the 200-unit counter |
 
-The tests drive the real `SocialChatPresenter`, `SocialChatView`, `ChatWordFilter` and
+The tests drive the real `SocialChatViewModel` through its `SocialChatView`, with the real `ChatWordFilter` and
 `SlidingWindowRateLimiter`. Only the source is replaced, which is the same seam
-[a real backend uses](#replacing-the-fake-source-with-a-real-backend).
+[a real backend uses](#replacing-the-fake-source-with-a-real-backend). They act on the elements the way a player
+does (a `ClickEvent` on a tab, a `NavigationSubmitEvent` on Send, a value typed into the input and peer fields)
+and read the result from the message list's `ChatLineViewModel` rows, the USS classes and the bound labels.
+ViewModel commands, the list and class toggles apply at once. Label text, field values and the input's enabled
+state are `DataBinding`s that the panel applies in its update loop, so the tests are `[UnityTest]`s that yield a
+few frames before reading them.
 
 **Run them in a project that imported the sample:** import **Social Chat** from the Package
 Manager, then open **Window > General > Test Runner > PlayMode** and run
