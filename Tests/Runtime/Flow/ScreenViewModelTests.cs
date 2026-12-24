@@ -82,7 +82,11 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
         public int BindCount { get; private set; }
 
+        public int UnbindCount { get; private set; }
+
         protected override void OnBind(RetainedViewModel viewModel, ViewBindings bindings) { ++this.BindCount; }
+
+        protected override void OnUnbind(RetainedViewModel viewModel) { ++this.UnbindCount; }
     }
 
     internal sealed class FailingViewModel : BaseScreenViewModel
@@ -276,7 +280,10 @@ namespace Cuvara.UIToolkit.Flow.Tests
             var view = (RetainedView)((IUIToolkitScreenPresenter)first).View;
             await this.nav.PopAsync();
 
-            Assert.That(view.IsBound, Is.False, "a retained screen's bindings are released with its subscriptions");
+            // A retained screen keeps its subscriptions (and so its bindings) while hidden; the
+            // navigator releases them when the screen is reopened, before the next Bind.
+            Assert.That(view.IsBound, Is.True, "a hidden retained screen keeps its bindings until it is reopened");
+            Assert.That(view.UnbindCount, Is.Zero);
 
             var second = await this.nav.PushAsync<RetainedViewModel>();
 
@@ -284,6 +291,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
             Assert.That(second.InitializeCount, Is.EqualTo(2));
             Assert.That(view.IsBound, Is.True);
             Assert.That(view.BindCount, Is.EqualTo(2));
+            Assert.That(view.UnbindCount, Is.EqualTo(1), "the old bindings are released before the rebind");
         });
 
         [UnityTest]

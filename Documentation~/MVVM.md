@@ -116,6 +116,7 @@ await nav.PushAsync<ShopViewModel, string>(vendorId);
 | covered / uncovered | `OnSuspend()` / `OnResume()` | hidden / shown, still bound |
 | Back | `OnBackRequested()` — return true to consume | — |
 | close | `Lifetime` cancelled, `subs` released | unbound (`ViewBindings` released), destroyed |
+| close, `ScreenOptions.Retain` | `Lifetime` cancelled; `subs` kept until the next push | hidden, still bound; on reopen unbound, then `OnBind` and `OnInitializeAsync` run again |
 
 The View binds **before** `OnInitializeAsync`, so anything the View binds to must exist when
 the ViewModel is constructed: expose commands and lists as get-only properties assigned in
