@@ -259,7 +259,10 @@ no change in the importing project.
 ### Boot host
 
 `SocialHubTestHost` boots the real sample: it creates a GameObject with `SocialFriendsGuildsSampleBootstrap`, so the
-real scope, hub, panels and UXML run. Each test passes installers to the host. The host hands them to
+real scope, the hub (`SocialHubViewModel` and `SocialHubView`), the three panel ViewModels (`FriendsPanelViewModel`,
+`GuildPanelViewModel`, `MatchmakingViewModel`), their views (`FriendsPanelView`, `GuildPanelView`,
+`MatchmakingView`) and the UXML run. The tests drive the views through their elements and read the result in the
+elements, in the fake service and in a recording `ISocialToasts`. Each test passes installers to the host. The host hands them to
 `LifetimeScope.Enqueue`, so they register after the scope's own `Configure` and the last registration of a type
 wins. A test overrides the source it drives and `ISocialToasts` (a recording stub) this way. No sample file changes.
 
@@ -272,6 +275,14 @@ wins. A test overrides the source it drives and `ISocialToasts` (a recording stu
 The host waits until the hub has bound (tab buttons exist, one is active and the dock has its host), finds elements
 by name, and presses a button with a `NavigationSubmitEvent`, which needs no layout. `Dispose` destroys the
 GameObject. Each fixture tears the host down in `[UnityTearDown]`.
+
+The views bind to their ViewModels with UI Toolkit runtime data binding, and the panel applies bindings in its update
+loop, not inside the call that changed the ViewModel. The host therefore has a `Settle` step (three frames).
+`WaitUntilReady` settles once at the end, and `TypeInto` (set a text field, then settle) and `Press` (click, then
+settle) settle after the input. A text field edit reaches the ViewModel only after a settle, and a bound text, a
+bound `enabledSelf` (`IsIdle`, `ControlsEnabled`) or a cleared field shows only after one too. Class toggles
+(`ClassToggle`), the rebuilt friend and member rows and a command button's `enabledSelf` (`b.Command`) follow the
+ViewModel at once.
 
 ### The fakes
 
@@ -288,7 +299,8 @@ GameObject. Each fixture tears the host down in `[UnityTearDown]`.
   server cancel by test code. The adapter keeps its own `MatchmakingState` and maps the service onto the sample's
   statuses. It implements `IMatchmakingSampleControls` as a no-op.
 
-All three fakes complete inline, so a click's result is on screen when the click returns.
+All three fakes complete inline, so a click has its result in the ViewModel when it returns. What the screen shows of
+that result through a data binding needs a settle; see the boot host above.
 
 ### Cases
 

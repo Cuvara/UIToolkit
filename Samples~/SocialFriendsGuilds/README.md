@@ -135,7 +135,10 @@ outcome dropdown from `MatchmakingWidget.uxml`. Keep `GuildPermissions` and keep
 The sample ships 26 PlayMode tests in `Tests/`, in their own assembly,
 `Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests`. They import with the sample and need no extra setup.
 
-They boot the real hub through `SocialFriendsGuildsSampleBootstrap` and replace each fake source with an adapter over a
-fake social service shaped like Netcode's client API (friends, guild, matchmaking). They reference no other package.
+They boot the real hub through `SocialFriendsGuildsSampleBootstrap`, so the hub ViewModel and view (`SocialHubViewModel`,
+`SocialHubView`), the panel ViewModels (`FriendsPanelViewModel`, `GuildPanelViewModel`, `MatchmakingViewModel`) and
+their views run for real. Each test replaces a fake source with an adapter over a fake social service shaped like
+Netcode's client API (friends, guild, matchmaking) and drives the views through their elements; values that cross a
+data binding are read after a few frames. They reference no other package.
 Run them from **Window > General > Test Runner > PlayMode**. The list of cases, the boot host, the fakes and the
 adapter limits are in [SOCIAL-FRIENDS-GUILDS-SAMPLE.md](../../Documentation~/SOCIAL-FRIENDS-GUILDS-SAMPLE.md#sample-tests).

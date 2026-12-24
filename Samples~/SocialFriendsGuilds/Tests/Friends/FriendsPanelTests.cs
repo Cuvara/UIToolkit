@@ -11,17 +11,19 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
 
     /// <summary>
     /// Boots the real Social Friends and Guilds hub with a <see cref="FakeFriendsServiceSource"/> bound in place
-    /// of <see cref="FakeFriendsSource"/>, and drives the Friends tab through its elements: add, accept, remove,
-    /// presence, and a refused add.
+    /// of <see cref="FakeFriendsSource"/>, and drives the Friends tab (<see cref="FriendsPanelView"/> over
+    /// <see cref="FriendsPanelViewModel"/>) through its elements: add, accept, remove, presence, and a refused add.
     /// </summary>
     /// <remarks>
     /// <para>The adapter and a recording <see cref="ISocialToasts"/> are registered through the host's
     /// installers, which run after the scope's own <c>Configure</c>, so they are the last registrations and win.
     /// No sample file changes. The Friends tab is the first tab and starts active.</para>
     ///
-    /// <para>The fake service completes inline, so a click's result is on screen before the click returns. The
-    /// assertions still wait on the UI (<see cref="SocialHubTestHost.WaitFor"/>) so a later change to an
-    /// asynchronous adapter does not break them.</para>
+    /// <para>The fake service completes inline, so the ViewModel has its result when a click returns, and the rows
+    /// (rebuilt on a notification) are on screen with it. Values that cross a data binding lag by a frame or more:
+    /// the add field's text reaches <see cref="FriendsPanelViewModel.NewFriend"/> only after a settle, and a cleared
+    /// field or a re-enabled <c>friends-content</c> shows only after one too. The tests type through
+    /// <see cref="SocialHubTestHost.TypeInto"/> and wait on those values with <see cref="SocialHubTestHost.WaitFor"/>.</para>
     /// </remarks>
     public sealed class FriendsPanelTests
     {
@@ -96,9 +98,10 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
 
             Assert.AreEqual(0, this.Rows(Sent).Length, "No invite is sent before the player adds anyone.");
 
-            this.Add("u-vale");
+            yield return this.Add("u-vale");
 
             yield return this.hub.WaitFor(() => this.RowOf(Sent, "Vale") != null, "Vale to appear under Sent invites");
+            yield return this.hub.WaitFor(() => this.hub.Q<TextField>("friends-add-field").value == "", "the add field to clear");
 
             Assert.AreEqual(FakeFriendState.InviteSent, this.service.StateOf("u-vale"), "The service holds an InviteSent edge.");
             Assert.AreEqual(1, this.service.AddCalls);
@@ -193,9 +196,10 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
 
             this.service.FailNext(FakeFriendsErrorCode.Refused, "Nox cannot be invited.");
 
-            this.Add("u-nox");
+            yield return this.Add("u-nox");
 
             yield return this.hub.WaitFor(() => this.toasts.Messages.Count > 0, "the refusal toast");
+            yield return this.hub.WaitFor(() => this.hub.Q<VisualElement>("friends-content").enabledSelf, "the content to be enabled again");
 
             CollectionAssert.AreEqual(new[] { "Nox cannot be invited." }, this.toasts.Messages, "The toast carries the service's message.");
             Assert.AreEqual(1, this.service.AddCalls);
@@ -211,7 +215,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
         {
             yield return this.Boot();
 
-            this.Add("u-nobody");
+            yield return this.Add("u-nobody");
 
             yield return this.hub.WaitFor(() => this.toasts.Messages.Count > 0, "the not-found toast");
 
@@ -225,8 +229,8 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
         {
             yield return this.Boot();
 
-            this.hub.Q<TextField>("friends-add-field").value = "   ";
-            SocialHubTestHost.Click(this.hub.Q<Button>("friends-invite-btn"));
+            yield return SocialHubTestHost.TypeInto(this.hub.Q<TextField>("friends-add-field"), "   ");
+            yield return SocialHubTestHost.Press(this.hub.Q<Button>("friends-invite-btn"));
 
             yield return this.hub.WaitFor(() => this.toasts.Messages.Count > 0, "the empty-field toast");
 
@@ -243,7 +247,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             yield return this.hub.WaitFor(() => this.RowOf(Incoming, "Rue") != null, "Rue's invite to appear");
 
             // Typing the id of someone who already invited you meets the two invites in the middle.
-            this.Add("u-rue");
+            yield return this.Add("u-rue");
 
             yield return this.hub.WaitFor(() => this.RowOf(Friends, "Rue") != null, "Rue to become a friend");
 
@@ -270,10 +274,14 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
 
         #region Helpers
 
-        /// <summary>Types <paramref name="userId"/> into the add field and presses Invite.</summary>
-        private void Add(string userId)
+        /// <summary>
+        /// Types <paramref name="userId"/> into the add field, lets the two-way binding hand it to the ViewModel,
+        /// and presses Invite.
+        /// </summary>
+        private IEnumerator Add(string userId)
         {
-            this.hub.Q<TextField>("friends-add-field").value = userId;
+            yield return SocialHubTestHost.TypeInto(this.hub.Q<TextField>("friends-add-field"), userId);
+
             SocialHubTestHost.Click(this.hub.Q<Button>("friends-invite-btn"));
         }
 
@@ -296,7 +304,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests
             SocialHubTestHost.Click(button);
         }
 
-        /// <summary>An <see cref="ISocialToasts"/> that keeps what the panel showed, in order.</summary>
+        /// <summary>An <see cref="ISocialToasts"/> that keeps what the ViewModel showed, in order.</summary>
         private sealed class RecordingToasts : ISocialToasts
         {
             public List<string> Messages { get; } = new();
