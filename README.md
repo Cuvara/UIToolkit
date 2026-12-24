@@ -246,8 +246,8 @@ public sealed class AddressablesVisualTreeAssetLoader : IVisualTreeAssetLoader
 | `Runtime/Managers/` | `RootUIDocument` and the default three-layer `RootUIDocument.uxml` |
 | `Runtime/Flow/` | `ScreenNavigator`, `BaseScreenViewModel` / `BasePopupViewModel` (deprecated presenter bases until 0.13), options, transitions, `ConfirmDialog`, `ToastService` |
 | `Runtime/VContainer/` | `RegisterUIToolkit()` and screen-flow registration (`Cuvara.UIToolkit.VContainer`) |
-| `Runtime/TestSupport/` | fakes and assertions for testing screens (`Cuvara.UIToolkit.TestSupport`) |
-| `Runtime/Collections/` | `BaseBindableItemView<TItem>` for bound lists; list, grid and multi-template adapters + item view/presenter bases |
+| `Runtime/TestSupport/` | fakes and assertions for testing screens (`Cuvara.UIToolkit.TestSupport`), including `FakeBindableView<T>` and `ViewBindingsAssertions` |
+| `Runtime/Collections/` | `BaseBindableItemView<TItem>` row views for `b.List`, `b.Grid` and `b.MultiTemplateList`; the adapters behind them; the presenter-based item APIs (`[Obsolete]`, removed in 0.13) |
 | `Runtime/Utilities/` | `SafeAreaElement`, `SafeAreaCalculator`, `PanelScaleRatio`, `Require<T>` |
 | `Runtime/Input/` | back-navigation event source |
 | `Runtime/Theme/` | `CuvaraTheme.uss` (`--cuvara-*` theme contract), `ICuvaraThemeService` — see [THEMING.md](Documentation~/THEMING.md) |
@@ -314,8 +314,8 @@ await nav.PushAsync<ShopViewModel, string>(vendorId);
 **A binding source must notify** — `BindableViewModel.Set` raises only on real change; a
 non-notifying source is version-polled by the binding system on every UI update, which is the
 per-frame work this package forbids. Layers, lifecycle, rules, lists and testing:
-[Documentation~/MVVM.md](Documentation~/MVVM.md). The MVP presenter bases are deprecated in
-0.12 and removed in 0.13: [Documentation~/MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md).
+[Documentation~/MVVM.md](Documentation~/MVVM.md). The MVP presenter bases and the item presenter APIs are deprecated
+(0.12 and 0.12.1) and removed in 0.13: [Documentation~/MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md).
 
 ## DOTS / ECS
 

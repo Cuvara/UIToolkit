@@ -204,9 +204,39 @@ A game that loads through Addressables or `Resources` may load the row asset in 
 instead; never pass assets through the ViewModel.
 
 A row view is built once per **visible slot**; recycling only moves its data source to
-another row ViewModel, so nothing is registered per scroll. `UIToolkitGridAdapter` and
-`UIToolkitMultiTemplateListAdapter` (presenter-based item rows) are still supported in 0.12
-for grids and heterogeneous rows; ViewModel overloads for them are planned.
+another row ViewModel, so nothing is registered per scroll.
+
+**Grids and heterogeneous rows (0.12.1).** `b.Grid` and `b.MultiTemplateList` take the same
+`BaseBindableItemView<TItem>` row views as `b.List`:
+
+```csharp
+protected override void OnBind(ViewBindings b)
+{
+    var vm = this.ViewModel;
+
+    // A grid: `cellsPerRow` cells per ListView row, one ItemView per visible cell slot.
+    b.Grid(this.InventoryList, vm.Items, cellsPerRow: 4, () => new ItemCellView(vm, this.cellAsset));
+
+    // Different row views per kind of item: templateOf names the kind, the dictionary builds it.
+    b.MultiTemplateList(
+        this.FeedList,
+        vm.Entries,
+        entry => entry.Kind,                       // e.g. "header", "message"
+        new Dictionary<string, Func<FeedRowView>>
+        {
+            ["header"]  = () => new FeedRowView(this.headerAsset),
+            ["message"] = () => new FeedRowView(this.messageAsset),
+        });
+}
+```
+
+Both follow the `b.List` rules: the factory runs once per slot (not per item), rows are
+rebound as the control recycles, and **every row view, pooled ones included, is disposed when
+the bindings are released**. For a multi-template list all kinds share one row ViewModel base
+type (`TItem`) and one view type (`TItemView : BaseBindableItemView<TItem>`). The adapters
+behind them are `UIToolkitGridAdapter<TItem, TItemView>` and
+`UIToolkitMultiTemplateListAdapter<TItem, TItemView>`; the presenter-based, non-generic-view
+adapters of the same names are `[Obsolete]` and are removed in 0.13.
 
 ## Views outside the navigator
 
@@ -229,6 +259,8 @@ sink → ViewModel path involves no UI type. Reference: `Samples~/EcsHud`.
 | ViewModel lifecycle (`OnInitializeAsync`, `Nav`, `Lifetime`) | push through a `ScreenNavigator` built with `Cuvara.UIToolkit.TestSupport` fakes — `Tests/Runtime/Flow/ScreenViewModelTests.cs` | Editor (loads a UXML) |
 | Wiring (does a `Set` reach the element, does a field write back, does a click run the command) | `[UnityTest]` on a live `UIDocument` — `Tests/Runtime/ViewModel/ViewBindingsTests.cs` | a PlayMode panel: bindings apply only inside a panel's update loop |
 | Leaks | `view.Bindings.LiveCount` and `ScreenSubscriptions.LiveCount` are zero after unbind / close | nothing |
+| A host or navigator that binds views (without a UXML) | `FakeBindableView<TViewModel>` (`Cuvara.UIToolkit.TestSupport`): an `IBindableView` that records `BindTo` / `Unbind` (`Calls`, `BindCount`, `UnbindCount`, `BoundViewModel`, `IsBound`); give it an empty `VisualTreeAsset` | Editor (an empty `VisualTreeAsset`) |
+| Release check | `ViewBindingsAssertions.AssertReleased(view.Bindings)` throws unless the bindings are disposed and `LiveCount == 0` | nothing |
 
 ## Generating a screen
 
