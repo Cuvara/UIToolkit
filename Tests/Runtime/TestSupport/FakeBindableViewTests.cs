@@ -152,7 +152,11 @@ namespace Cuvara.UIToolkit.Tests.TestSupport
                 registry,
                 scopes,
                 new UIToolkitViewFactory(loader),
-                new ViewLayers(new FakeViewLayer(), new FakeViewLayer(), new FakeViewLayer()));
+                // The fake is a BaseUIToolkitView, so its surface is a VisualElement and the
+                // navigator must parent it into VisualElement layers; no panel is needed.
+                new ViewLayers(new VisualElementViewLayer(new VisualElement()),
+                               new VisualElementViewLayer(new VisualElement()),
+                               new VisualElementViewLayer(new VisualElement())));
 
             var viewModel = await nav.PushAsync<ScreenVm>();
             var view      = (FakeBindableView<ScreenVm>)((IUIToolkitScreenPresenter)viewModel).View;
