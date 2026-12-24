@@ -1,0 +1,25 @@
+{
+  "name": "Cuvara.UIToolkit.Samples.SocialChat.Tests",
+  "rootNamespace": "Cuvara.UIToolkit.Samples.SocialChat.Tests",
+  "references": [
+    "Cuvara.UIToolkit",
+    "Cuvara.UIToolkit.VContainer",
+    "Cuvara.UIToolkit.Samples.SocialChat",
+    "UniTask",
+    "VContainer",
+    "UnityEngine.TestRunner"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

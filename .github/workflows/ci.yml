@@ -129,7 +129,7 @@ jobs:
           done
 
   # ---------------------------------------------------------------------------
-  # Compile the samples.
+  # Compile the samples, then run their PlayMode tests.
   #
   # Samples~/ is excluded from Unity's import by design, so NOTHING else in this
   # workflow builds a line of it — the test job's suites pass around files that are
@@ -142,18 +142,24 @@ jobs:
   # Input System package, where it throws every frame out of Update() and takes the
   # whole bridge down. It arrived as "nothing works".
   #
-  # Be precise about what this job proves. It COMPILES the samples; it does not run
-  # them, so it would not have caught that throw either. What it closes is the
-  # structural hole that let sample code ship unexamined — every compile-time break
-  # from here on, and nothing beyond that. The runtime half of the same problem is
-  # covered as far as static checking can reach by check_samples.py in the validate
-  # job, which verifies a sample's Q<T>("name") lookups resolve against its UXML.
+  # Be precise about what this job proves. The Compile step proves every sample
+  # compiles; it does not run anything, so it would not have caught that throw. The
+  # PlayMode step then runs the tests a sample ships in Samples~/<name>/Tests/ (only
+  # samples that have such an assembly; today that is SocialChat), and the guard step
+  # fails the job when a discovered sample test assembly is missing from the results,
+  # executed zero tests, or had a failing test. A sample WITHOUT a Tests/ assembly is
+  # still only compiled: no sample scene is played, and no sample's runtime behaviour
+  # is checked beyond what its own tests cover. The static half of the same problem is
+  # covered by check_samples.py in the validate job, which verifies a sample's
+  # Q<T>("name") lookups resolve against its UXML.
   #
   # Copying Samples~/<name> to Assets/Samples/<name> is not an approximation of a
-  # sample import — it is exactly what the Package Manager does on "Import".
+  # sample import — it is exactly what the Package Manager does on "Import". The
+  # sample's Tests/ folder comes along with it, which is why its test assembly needs no
+  # "testables" entry: it lives under Assets/ in this project.
   # ---------------------------------------------------------------------------
   samples:
-    name: Compile samples (${{ matrix.unityVersion }})
+    name: Compile and test samples (${{ matrix.unityVersion }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -264,6 +270,46 @@ jobs:
             exit 1
           fi
           echo "samples compiled"
+
+      # PlayMode, in the same project the Compile step just built, so the Library is warm.
+      # Its own checkName and artifactsPath keep these results apart from the Compile
+      # step's: the guard below must read ONLY what the sample tests produced.
+      # Skipped when the samples did not compile, because "Samples must compile" has
+      # already failed the job with the compiler errors and a second Unity start would
+      # only repeat them.
+      - name: Run sample tests (PlayMode)
+        id: sampletests
+        if: steps.compile.outcome == 'success'
+        uses: game-ci/unity-test-runner@fa6ced25861c16ef56187828c43f76d00df43a23 # v4.3.2
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ matrix.unityVersion }}
+          testMode: PlayMode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Sample test results
+          artifactsPath: sample-test-artifacts
+
+      # The runner is started with USE_EXIT_CODE=false (see the test job), so a run that
+      # executed nothing, or whose test assembly never compiled, still exits 0 and the
+      # check goes neutral. This step is the gate. It is GENERIC: it discovers the sample
+      # test assemblies from the checkout (every *.asmdef under a declared sample's
+      # Tests/ folder) and requires each one to appear in the results with at least one
+      # executed test and no failures. A new sample adds tests by adding files under
+      # Samples~/<name>/Tests/; nothing here changes. The logic lives in check_samples.py
+      # (--results) so it can be exercised against fixtures without Unity.
+      - name: Assert sample tests ran and passed
+        if: always() && steps.compile.outcome == 'success'
+        run: python3 package/.github/scripts/check_samples.py --results sample-test-artifacts
+
+      - name: Upload sample test results
+        uses: actions/upload-artifact@v4
+        if: always() && steps.compile.outcome == 'success'
+        with:
+          name: sample-test-results-${{ matrix.unityVersion }}
+          path: sample-test-artifacts/
 
   test:
     name: Unity Tests (${{ matrix.unityVersion }})
