@@ -57,57 +57,57 @@ namespace Cuvara.UIToolkit.VContainer
             return builder;
         }
 
-        /// <summary>Declares one screen: its ViewModel (or legacy presenter), its view, and the key its UXML loads from.</summary>
+        /// <summary>Declares one screen: its ViewModel, its view, and the key its UXML loads from.</summary>
         /// <remarks>
         /// <para><b>MVVM:</b> <c>RegisterScreen&lt;ShopViewModel, ShopView&gt;(ShopView.AssetKey)</c>, where
         /// <c>ShopViewModel : BaseScreenViewModel</c> and <c>ShopView : BaseBindableView&lt;ShopViewModel&gt;</c>.
         /// A bindable view whose ViewModel type does not match fails here, at container build,
         /// with both type names (<c>Documentation~/MVVM.md</c>).</para>
         ///
-        /// <para><b>Generic, so nothing is constructed by runtime <c>Type</c>.</b> The presenter is
+        /// <para><b>Generic, so nothing is constructed by runtime <c>Type</c>.</b> The ViewModel is
         /// registered as itself, which means VContainer builds it with its real constructor
         /// dependencies — actual constructor injection rather than a service-locator call that
         /// happens to work. It is also compiler-checked and survives IL2CPP stripping without a
         /// preserve attribute anywhere.</para>
         ///
         /// <para><c>Lifetime.Scoped</c> is what makes one screen equal one scope: each
-        /// <c>CreateScope</c> gets its own presenter, and disposing that scope disposes it.</para>
+        /// <c>CreateScope</c> gets its own ViewModel, and disposing that scope disposes it.</para>
         /// </remarks>
-        public static IContainerBuilder RegisterScreen<TPresenter, TView>(
+        public static IContainerBuilder RegisterScreen<TViewModel, TView>(
             this IContainerBuilder builder,
             string                 assetKey,
             ScreenOptions          options = ScreenOptions.None)
-            where TPresenter : class, IUIToolkitScreenPresenter
+            where TViewModel : class, IUIToolkitScreen
             where TView : class, Cuvara.UIToolkit.Core.IUIToolkitView
         {
-            ThrowIfViewModelMismatch(typeof(TPresenter), typeof(TView));
+            ThrowIfViewModelMismatch(typeof(TViewModel), typeof(TView));
 
-            builder.Register<TPresenter>(Lifetime.Scoped);
+            builder.Register<TViewModel>(Lifetime.Scoped);
 
             // The registry is a singleton instance built at container build time, so the
             // registration has to happen through a build callback rather than immediately —
             // the registry does not exist yet while Configure is running.
             builder.RegisterBuildCallback(container =>
-                container.Resolve<ScreenRegistry>().Register(typeof(TPresenter), typeof(TView), assetKey, options));
+                container.Resolve<ScreenRegistry>().Register(typeof(TViewModel), typeof(TView), assetKey, options));
 
             return builder;
         }
 
-        /// <summary>Declares a modal. Identical to <see cref="RegisterScreen{TPresenter,TView}"/> but modal by default.</summary>
+        /// <summary>Declares a modal. Identical to <see cref="RegisterScreen{TViewModel,TView}"/> but modal by default.</summary>
         /// <remarks>
         /// Every option passed here has behaviour and a test that fails if the behaviour is
         /// removed. That is a rule for this package, and it comes from measurement: the popup
         /// attribute in the framework this replaces declared three flags, two of which were read
         /// zero times — so setting them did nothing and warned about nothing.
         /// </remarks>
-        public static IContainerBuilder RegisterPopup<TPresenter, TView>(
+        public static IContainerBuilder RegisterPopup<TViewModel, TView>(
             this IContainerBuilder builder,
             string                 assetKey,
             ScreenOptions          options = ScreenOptions.Modal | ScreenOptions.DimsBelow)
-            where TPresenter : class, IUIToolkitScreenPresenter
+            where TViewModel : class, IUIToolkitScreen
             where TView : class, Cuvara.UIToolkit.Core.IUIToolkitView
         {
-            return builder.RegisterScreen<TPresenter, TView>(assetKey, options | ScreenOptions.Modal);
+            return builder.RegisterScreen<TViewModel, TView>(assetKey, options | ScreenOptions.Modal);
         }
 
         /// <summary>
@@ -133,14 +133,14 @@ namespace Cuvara.UIToolkit.VContainer
 
     /// <summary>Creates one VContainer child scope per screen.</summary>
     /// <remarks>
-    /// <para>A child scope is what gives a screen a real lifetime: its presenter and anything
+    /// <para>A child scope is what gives a screen a real lifetime: its ViewModel and anything
     /// registered <c>Scoped</c> are built inside it, and one <c>Dispose</c> ends all of them
     /// together. This is the piece that lets a screen author write no teardown code at all.</para>
     ///
-    /// <para>The scope installs nothing of its own. The view is attached to the presenter by the
-    /// navigator after construction rather than registered into the scope, because the presenter's
-    /// constructor deliberately does not take one — see the presenter base's remarks on why its
-    /// constructor stays clean.</para>
+    /// <para>The scope installs nothing of its own. The view is attached to the ViewModel by the
+    /// navigator after construction rather than registered into the scope, because the ViewModel's
+    /// constructor deliberately does not take one — see the remarks on
+    /// <see cref="BaseScreenViewModel"/> on why its constructor stays clean.</para>
     /// </remarks>
     public sealed class VContainerScreenScopeFactory : IScreenScopeFactory
     {

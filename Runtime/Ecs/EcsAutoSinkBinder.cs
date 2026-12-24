@@ -7,13 +7,13 @@ namespace Cuvara.UIToolkit.Ecs
     using Unity.Entities;
 
     /// <summary>
-    /// Automatically binds <see cref="IViewModelSink{TViewModel}"/> interfaces on a presenter
+    /// Automatically binds <see cref="IViewModelSink{TViewModel}"/> interfaces on a screen ViewModel
     /// to their matching <see cref="EcsViewModelBridge{TComponent,TViewModel}"/> when the
     /// screen activates, and unbinds when it deactivates.
     /// </summary>
     /// <remarks>
     /// <para><b>The author writes zero registration code.</b> Implement
-    /// <c>IViewModelSink&lt;T&gt;</c> on a presenter and the bridge is found and wired
+    /// <c>IViewModelSink&lt;T&gt;</c> on a screen ViewModel and the bridge is found and wired
     /// automatically. No <c>EcsSinkRegistration.Bind</c>, no scope wiring, no activation
     /// hook — just the interface.</para>
     ///
@@ -22,9 +22,9 @@ namespace Cuvara.UIToolkit.Ecs
     /// Resume re-binds, and the bridge's catch-up pass ensures the sink sees current state.</para>
     ///
     /// <para><b>Bridge discovery.</b> For each <c>IViewModelSink&lt;TViewModel&gt;</c> on the
-    /// presenter, the binder scans the <see cref="World"/>'s managed systems for any
+    /// screen ViewModel, the binder scans the <see cref="World"/>'s managed systems for any
     /// <c>EcsViewModelBridge&lt;TComponent, TViewModel&gt;</c> with a matching
-    /// <c>TViewModel</c>. This is a one-time reflection cost per presenter TYPE, cached for
+    /// <c>TViewModel</c>. This is a one-time reflection cost per screen TYPE, cached for
     /// the session.</para>
     ///
     /// <para><b>Wire it once:</b></para>
@@ -38,8 +38,8 @@ namespace Cuvara.UIToolkit.Ecs
     {
         private readonly World world;
 
-        /// <summary>Active sink bindings keyed by presenter instance.</summary>
-        private readonly Dictionary<IUIToolkitScreenPresenter, List<IDisposable>> activeSinks = new();
+        /// <summary>Active sink bindings keyed by screen instance.</summary>
+        private readonly Dictionary<IUIToolkitScreen, List<IDisposable>> activeSinks = new();
 
         /// <summary>Cached per-type interface metadata so reflection runs once per type.</summary>
         private readonly Dictionary<Type, SinkInterfaceInfo[]> typeCache = new();
@@ -80,11 +80,11 @@ namespace Cuvara.UIToolkit.Ecs
 
         public void Dispose() { this.Detach(); }
 
-        private void OnScreenActivated(IUIToolkitScreenPresenter presenter)
+        private void OnScreenActivated(IUIToolkitScreen screen)
         {
-            if (presenter == null) return;
+            if (screen == null) return;
 
-            var infos = this.GetSinkInterfaces(presenter.GetType());
+            var infos = this.GetSinkInterfaces(screen.GetType());
             if (infos.Length == 0) return;
 
             var registrations = new List<IDisposable>(infos.Length);
@@ -94,28 +94,28 @@ namespace Cuvara.UIToolkit.Ecs
                 var bridge = this.FindBridge(info.ViewModelType);
                 if (bridge == null) continue;
 
-                var registration = this.BindSink(bridge, presenter, info);
+                var registration = this.BindSink(bridge, screen, info);
                 if (registration != null) registrations.Add(registration);
             }
 
             if (registrations.Count > 0)
-                this.activeSinks[presenter] = registrations;
+                this.activeSinks[screen] = registrations;
         }
 
-        private void OnScreenDeactivated(IUIToolkitScreenPresenter presenter)
+        private void OnScreenDeactivated(IUIToolkitScreen screen)
         {
-            if (presenter == null) return;
+            if (screen == null) return;
 
-            if (!this.activeSinks.Remove(presenter, out var registrations)) return;
+            if (!this.activeSinks.Remove(screen, out var registrations)) return;
 
             foreach (var reg in registrations) reg.Dispose();
         }
 
-        private SinkInterfaceInfo[] GetSinkInterfaces(Type presenterType)
+        private SinkInterfaceInfo[] GetSinkInterfaces(Type screenType)
         {
-            if (this.typeCache.TryGetValue(presenterType, out var cached)) return cached;
+            if (this.typeCache.TryGetValue(screenType, out var cached)) return cached;
 
-            var interfaces = presenterType.GetInterfaces();
+            var interfaces = screenType.GetInterfaces();
             var results = new List<SinkInterfaceInfo>();
 
             foreach (var iface in interfaces)
@@ -128,7 +128,7 @@ namespace Cuvara.UIToolkit.Ecs
             }
 
             var array = results.ToArray();
-            this.typeCache[presenterType] = array;
+            this.typeCache[screenType] = array;
             return array;
         }
 
@@ -165,22 +165,22 @@ namespace Cuvara.UIToolkit.Ecs
         }
 
         /// <summary>
-        /// Calls <c>AddSink</c> on the bridge with the presenter as the sink, reflectively,
+        /// Calls <c>AddSink</c> on the bridge with the screen as the sink, reflectively,
         /// and returns a registration that calls <c>RemoveSink</c> on dispose.
         /// </summary>
-        private IDisposable BindSink(ComponentSystemBase bridge, object presenter, SinkInterfaceInfo info)
+        private IDisposable BindSink(ComponentSystemBase bridge, object screen, SinkInterfaceInfo info)
         {
             // bridge is EcsViewModelBridge<TComponent, TViewModel>
-            // We need to call bridge.AddSink(presenter) and return something that calls RemoveSink
+            // We need to call bridge.AddSink(screen) and return something that calls RemoveSink
             var bridgeType = bridge.GetType();
             var addMethod = bridgeType.GetMethod("AddSink", BindingFlags.Public | BindingFlags.Instance);
             var removeMethod = bridgeType.GetMethod("RemoveSink", BindingFlags.Public | BindingFlags.Instance);
 
             if (addMethod == null || removeMethod == null) return null;
 
-            addMethod.Invoke(bridge, new[] { presenter });
+            addMethod.Invoke(bridge, new[] { screen });
 
-            return new SinkUnbinder(bridge, removeMethod, presenter);
+            return new SinkUnbinder(bridge, removeMethod, screen);
         }
 
         private readonly struct SinkInterfaceInfo

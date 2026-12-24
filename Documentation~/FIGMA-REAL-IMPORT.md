@@ -315,7 +315,7 @@ plain layers keep literal values.
 | 11 | Re-push | Re-import rewrote only the 6 files in the connector folder; the profile, bridge and generated screen under `Assets/Game` kept their timestamps |
 | 12 | Screenshot | Below: Figma frame, then Unity Play mode (light with the themed dialog, dark, dark with dialog) |
 
-ScreenCreator, Source **Existing UXML**, produced `ShopScreenSafeView` / `ShopScreenSafePresenter` for
+ScreenCreator, Source **Existing UXML**, produced `ShopScreenSafeView` and its screen class for
 the imported UXML; the lab scene constructs the view, shows it and attaches it to the theme. A view
 starts at alpha 0 until the navigator shows it.
 

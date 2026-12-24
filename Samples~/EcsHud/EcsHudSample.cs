@@ -21,8 +21,8 @@ namespace Cuvara.UIToolkit.Samples.EcsHud
     //
     // This is the package's REFERENCE ECS -> UI SCREEN, in MVVM form: the screen ViewModel is
     // a BindableViewModel that IS the bridge's sink (it implements IViewModelSink directly,
-    // there is no presenter in between), and the View is a BaseBindableView that declares its
-    // bindings once. Nothing above the View knows UI Toolkit exists. See
+    // so the bridge pushes straight into it), and the View is a BaseBindableView that
+    // declares its bindings once. Nothing above the View knows UI Toolkit exists. See
     // Documentation~/MVVM.md.
     // ---------------------------------------------------------------------------------
 
@@ -216,7 +216,7 @@ namespace Cuvara.UIToolkit.Samples.EcsHud
             var bridge = World.DefaultGameObjectInjectionWorld.GetOrCreateSystemManaged<VitalsBridge>();
 
             // Registering is what enables the bridge; before this it is disabled and costs
-            // the world nothing. The ViewModel is the sink — there is no presenter in between.
+            // the world nothing. The ViewModel is the sink: the bridge pushes straight into it.
             this.registration = EcsSinkRegistration.Bind(bridge, viewModel);
         }
 

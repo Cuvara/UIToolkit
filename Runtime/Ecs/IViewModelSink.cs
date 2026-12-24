@@ -1,17 +1,18 @@
 namespace Cuvara.UIToolkit.Ecs
 {
     /// <summary>
-    /// Receives a ViewModel produced from ECS data. The host's Presenter implements this.
+    /// Receives a ViewModel produced from ECS data. The host's screen ViewModel implements this.
     /// </summary>
     /// <remarks>
-    /// <para><b>This interface is the package's entire coupling to MVP.</b> It knows a sink,
-    /// not a Presenter, not a View, and certainly not a <c>VisualElement</c>. The host
-    /// decides what a sink is: a Presenter, a reactive property, a queue, a test spy.</para>
+    /// <para><b>This interface is the package's entire coupling to the screen layer.</b> It
+    /// knows a sink, not a screen, not a View, and certainly not a <c>VisualElement</c>. The
+    /// host decides what a sink is: a screen ViewModel, a reactive property, a queue, a test
+    /// spy.</para>
     ///
     /// <para><b>Why the ECS side stops here.</b> The project's UI architecture contract is
     /// explicit that ECS must never manipulate UI Toolkit — not <c>VisualElement</c>, not
     /// <c>Button</c>, not <c>Label</c> — and that the path runs
-    /// <c>ECS -&gt; adapter -&gt; Presenter -&gt; View -&gt; UI Toolkit</c>. Everything in
+    /// <c>ECS -&gt; adapter -&gt; ViewModel -&gt; View -&gt; UI Toolkit</c>. Everything in
     /// this assembly is the ADAPTER. It ends at <see cref="Push"/>; the two layers below it
     /// belong to the host.</para>
     ///

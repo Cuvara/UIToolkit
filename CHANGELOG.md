@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
+MVVM is the package's only screen pattern. **Breaking:** the MVP types that 0.12 and 0.12.1 marked `[Obsolete]` are removed, and three names that carried the word "presenter" are renamed. Upgrade guide: `Documentation~/MIGRATION-0.13.md`; a project on 0.12.1 with zero CS0618 warnings needs only the renames, unless it names one of five removed types that were never `[Obsolete]` (`IPresenterInstantiator`, `MultiTemplateModel`, `IUIToolkitItemView`, `BaseUIToolkitItemView`, `UIToolkitItemViewFactory`). Moving a screen off MVP: `Documentation~/MIGRATION-0.12.md`.
+
+### Removed
+
+- `BaseUIToolkitScreenPresenter<TView>` and `BaseUIToolkitScreenPresenter<TView, TModel>`: use `BaseScreenViewModel` / `BaseScreenViewModel<TModel>`.
+- `BaseUIToolkitPopupPresenter<TView>` and `BaseUIToolkitPopupPresenter<TView, TModel>`: use `BasePopupViewModel` / `BasePopupViewModel<TModel>`.
+- `BaseUIToolkitItemPresenter<TView>`, `BaseUIToolkitItemPresenter<TView, TModel>`, `IUIToolkitItemPresenter` and `IUIToolkitItemPresenter<TView, TModel>`: use a row ViewModel and `BaseBindableItemView<TItem>`.
+- `ActivatorPresenterInstantiator` and `IPresenterInstantiator`: a `Func<TItemView>` factory now builds the row view.
+- `MultiTemplateModel`: multi-template rows share a row ViewModel base type and `b.MultiTemplateList` takes a `templateOf` delegate.
+- `IUIToolkitItemView`, `BaseUIToolkitItemView` and `UIToolkitItemViewFactory`: only the removed presenter adapters used them; row views derive from `BaseBindableItemView<TItem>`.
+- The presenter-based `UIToolkitListAdapter<TModel, TView, TPresenter>`, `UIToolkitGridAdapter<TModel, TView, TPresenter>` and `UIToolkitMultiTemplateListAdapter<TModel, TView, TPresenter>`. Use `ViewBindings.List`, `Grid` and `MultiTemplateList`; the two-parameter `UIToolkitGridAdapter<TItem, TItemView>` and `UIToolkitMultiTemplateListAdapter<TItem, TItemView>` remain.
+- The presenter-only tests and fixtures, and the presenter wording of Screen Creator, the samples and the documentation.
+- `Documentation~/HYBRID-DATA-BINDING.md`: only a pointer to `MVVM.md` was left of it.
+
+### Changed
+
+- **BREAKING:** `IUIToolkitScreenPresenter` and `IUIToolkitScreenPresenter<TModel>` are renamed `IUIToolkitScreen` and `IUIToolkitScreen<TModel>`. It is the type of `IScreenNavigator.Top` and of the `ScreenActivated` / `ScreenDeactivated` events.
+- **BREAKING:** `ScreenRegistration.PresenterType` is renamed `ScreenType`, and `ScreenRegistry.PresenterTypes` is renamed `ScreenTypes`. The parameter `presenterType` of the `ScreenRegistration` constructor and of `ScreenRegistry.Register`, `TryGet` and `Get` is renamed `screenType`; callers that pass it by name must change.
+- The presenter code paths of `ScreenNavigator`, `ScreenFlowRegistration` and `EcsAutoSinkBinder` are renamed to the screen terms (`IUIToolkitScreen`, `ScreenType`); no behaviour changes.
+- The generic parameter `TPresenter` of `IScreenNavigator` (`PushAsync`, `ReplaceAsync`, `StateOf`) is renamed `TScreen`, and that of `RegisterScreen` / `RegisterPopup` is renamed `TViewModel`. Source compatible: call sites that do not name the parameter compile unchanged.
+- `Documentation~/MIGRATION-0.13.md` is new. `MVVM.md`, `LIFECYCLE-PLAN.md`, `README.md`, `UXML-CODEGEN.md` and `package.json` describe MVVM only; `MIGRATION-0.12.md` states that 0.13 removed the types it migrates from.
+
 ## [0.12.1] - 2026-12-24
 
 ### Added

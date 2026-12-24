@@ -11,8 +11,8 @@ namespace Cuvara.UIToolkit.Flow
     /// commands, and the same lifecycle the navigator drives for every screen.
     /// </summary>
     /// <remarks>
-    /// <para><b>It replaces the presenter, not the navigator.</b> The navigator drives a screen
-    /// through <see cref="IUIToolkitScreenPresenter"/> and the internal flow interface; this
+    /// <para><b>It is what the navigator drives.</b> The navigator drives a screen
+    /// through <see cref="IUIToolkitScreen"/> and the internal flow interface; this
     /// class implements both, so <c>RegisterScreen&lt;TViewModel, TView&gt;</c>,
     /// <c>PushAsync&lt;TViewModel&gt;()</c>, Back handling, modal options, suspend/resume and
     /// the ECS auto-sink binder all work unchanged.</para>
@@ -23,10 +23,13 @@ namespace Cuvara.UIToolkit.Flow
     /// commands. The ViewModel is plain C#: construct it with its dependencies in a test,
     /// drive its commands, assert its properties.</para>
     ///
-    /// <para><b>The parameterless protected constructor is deliberate</b>, for the reason given
-    /// on the presenter base: a screen's constructor holds exactly its own dependencies, and
-    /// the navigator, options and lifetime arrive through internal members after
-    /// construction.</para>
+    /// <para><b>The parameterless protected constructor is deliberate.</b> The framework this
+    /// package replaces demanded a signal bus and a logger manager in its screen base
+    /// constructor, so every screen's constructor grew both, and so did every screen's test.
+    /// Here a screen's constructor holds exactly its own dependencies, and the navigator,
+    /// options and lifetime arrive through internal members after construction. The moment
+    /// this base takes a constructor parameter, that property is gone for every screen ever
+    /// written against it.</para>
     ///
     /// <para><b>Order on open:</b> constructed → model received → view bound to this →
     /// <see cref="OnInitializeAsync"/> → opened → <see cref="OnActivate"/>. The view binds
@@ -34,7 +37,7 @@ namespace Cuvara.UIToolkit.Flow
     /// arrive. Collections and commands a view binds to must therefore exist by then:
     /// create them in the constructor and expose them as get-only properties.</para>
     /// </remarks>
-    public abstract class BaseScreenViewModel : BindableViewModel, IUIToolkitScreenPresenter, IFlowDriven
+    public abstract class BaseScreenViewModel : BindableViewModel, IUIToolkitScreen, IFlowDriven
     {
         private IUIToolkitView view;
         private IScreenNavigator navigator;
@@ -64,7 +67,7 @@ namespace Cuvara.UIToolkit.Flow
         /// <inheritdoc/>
         public ScreenOptions Options { get; private set; }
 
-        IUIToolkitView IUIToolkitScreenPresenter.View => this.view;
+        IUIToolkitView IUIToolkitScreen.View => this.view;
 
         // ---- Driven by the flow, never by a screen author. ----
 
@@ -165,7 +168,7 @@ namespace Cuvara.UIToolkit.Flow
 
     /// <summary>The model-taking form of <see cref="BaseScreenViewModel"/>.</summary>
     /// <typeparam name="TModel">The screen's input. Plain data; the flow never inspects it.</typeparam>
-    public abstract class BaseScreenViewModel<TModel> : BaseScreenViewModel, IUIToolkitScreenPresenter<TModel>, IModelReceiver<TModel>
+    public abstract class BaseScreenViewModel<TModel> : BaseScreenViewModel, IUIToolkitScreen<TModel>, IModelReceiver<TModel>
     {
         /// <summary>What this screen was opened with.</summary>
         protected TModel Model { get; private set; }
