@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Snapshot tests for the source generator. Each test compiles an input against small stubs
+       of the package's ViewModel types at C# 9 (Unity's language version), runs the generator,
+       compares the generated source with Snapshots/<name>.txt and asserts the output
+       compilation has zero errors. UPDATE_SNAPSHOTS=1 rewrites the snapshot files. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Cuvara.UIToolkit.SourceGenerator.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Cuvara.UIToolkit.SourceGenerator/Cuvara.UIToolkit.SourceGenerator.csproj" />
+  </ItemGroup>
+
+  <!-- The two attributes are the package's real sources, linked rather than copied so the tests
+       cannot drift from what ships. Compiled here (proves they are plain C# with no Unity
+       dependency) and embedded as text (fed to every test's input compilation). -->
+  <ItemGroup>
+    <Compile Include="../../../Runtime/ViewModel/ObservablePropertyAttribute.cs" Link="Runtime/ObservablePropertyAttribute.cs" />
+    <Compile Include="../../../Runtime/ViewModel/UICommandAttribute.cs" Link="Runtime/UICommandAttribute.cs" />
+    <EmbeddedResource Include="../../../Runtime/ViewModel/ObservablePropertyAttribute.cs" Link="Runtime/ObservablePropertyAttribute.cs" LogicalName="ObservablePropertyAttribute.cs" />
+    <EmbeddedResource Include="../../../Runtime/ViewModel/UICommandAttribute.cs" Link="Runtime/UICommandAttribute.cs" LogicalName="UICommandAttribute.cs" />
+    <None Include="Snapshots/**" />
+  </ItemGroup>
+
+  <!-- Where the snapshots and the shipped DLL are, baked in at build time: bin/ lives under the
+       system temp directory (Directory.Build.props), so nothing can be found relative to it. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ProjectDir</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PackageRoot</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../..'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

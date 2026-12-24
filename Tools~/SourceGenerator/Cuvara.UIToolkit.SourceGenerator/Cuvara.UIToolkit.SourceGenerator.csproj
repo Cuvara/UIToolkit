@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The com.cuvara.uitoolkit source generator: [ObservableProperty] and [UICommand].
+       Lives under Tools~/ because Unity ignores folders ending in '~'. The built DLL is shipped
+       as Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll (see build.py and README.md).
+
+       Unity loads the DLL on its own, so it must have NO dependency other than the Roslyn
+       assemblies Unity's compiler already provides. Microsoft.CodeAnalysis.CSharp 4.3.1 is the
+       first version with ForAttributeWithMetadataName; Unity 6000.6 compiles with Roslyn 4.10,
+       which loads an analyzer built against any older Roslyn. -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Cuvara.UIToolkit.SourceGenerator</RootNamespace>
+    <AssemblyName>Cuvara.UIToolkit.SourceGenerator</AssemblyName>
+    <Version>0.14.0</Version>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <Deterministic>true</Deterministic>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+
+  <!-- The shipped DLL must be byte-identical from any commit and any checkout path, so
+       the build.py check mode can compare it with a fresh build. By default the SDK appends the git
+       commit SHA to AssemblyInformationalVersion (0.14.0+<sha>) and queries source control for
+       SourceLink; both are turned off. No PDB is produced (DebugType none), and PathMap hides the
+       checkout path from anything the compiler would otherwise record. -->
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <PathMap>$(MSBuildProjectDirectory)=/_/Cuvara.UIToolkit.SourceGenerator/</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cuvara.UIToolkit.SourceGenerator.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.1" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

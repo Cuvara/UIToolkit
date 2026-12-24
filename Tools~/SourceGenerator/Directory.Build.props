@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- bin/ and obj/ are kept OUT of the package repository. The repo has no .gitignore, and
+       anything left under Tools~/ would be one `git add -A` away from being committed. Every
+       build of these two projects writes to a per-checkout folder under the system temp
+       directory instead; override with -p:CuvaraSourceGenArtifacts=<dir> (or the environment
+       variable of the same name) to put it somewhere else. -->
+  <PropertyGroup>
+    <CuvaraSourceGenArtifacts Condition="'$(CuvaraSourceGenArtifacts)' == ''">$([System.IO.Path]::Combine($([System.IO.Path]::GetTempPath()), 'cuvara-uitoolkit-sourcegen', $([MSBuild]::StableStringHash($(MSBuildThisFileDirectory)).ToString('x8'))))</CuvaraSourceGenArtifacts>
+    <BaseOutputPath>$(CuvaraSourceGenArtifacts)/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(CuvaraSourceGenArtifacts)/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+</Project>

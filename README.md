@@ -14,6 +14,8 @@ On top of that core it ships:
   ([THEMING.md](Documentation~/THEMING.md));
 - `Require<T>` typed queries and a UXML-to-C# binding codegen
   ([UXML-CODEGEN.md](Documentation~/UXML-CODEGEN.md));
+- an opt-in source generator: `[ObservableProperty]` and `[UICommand]` write the notifying
+  properties and commands of a ViewModel ([MVVM.md](Documentation~/MVVM.md#source-generator));
 - an optional DOTS/ECS presentation adapter;
 - motion helpers for game-driven UI animation (`Cuvara.UIToolkit.Motion`: tweens, sequences,
   loops, presets, input blocking; no dependencies) ([MOTION.md](Documentation~/MOTION.md));
@@ -61,7 +63,7 @@ Import them from **Window > Package Manager** > Cuvara UI Toolkit > **Samples**.
 | Screen Flow (scene) | push, pop, replace, pop-to-root, a dimming modal and Back, with a live lifecycle HUD |
 | Notification Popup | the smallest complete screen, with no host framework |
 | ECS HUD | a HUD driven from ECS through the adapter, and the reference hybrid data-binding screen (needs `com.unity.entities`) |
-| Loading Flow | a two-scene loading-to-main flow using every navigator feature |
+| Loading Flow | a two-scene loading-to-main flow using every navigator feature; its ViewModels use the source-generator attributes |
 | Figma Import | a game adopting the Figma connector: an imported screen with a bound View and its ViewModel, the theme fed by Figma tokens, light/dark switching; runs without the connector |
 
 ## It does not depend on GameFoundation

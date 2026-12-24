@@ -260,6 +260,180 @@ involves no UI type. Reference: `Samples~/EcsHud`.
 | A host or navigator that binds views (without a UXML) | `FakeBindableView<TViewModel>` (`Cuvara.UIToolkit.TestSupport`): an `IBindableView` that records `BindTo` / `Unbind` (`Calls`, `BindCount`, `UnbindCount`, `BoundViewModel`, `IsBound`); give it an empty `VisualTreeAsset`, and in a `ScreenNavigator` use `VisualElementViewLayer` layers (its surface is a VisualElement) | Editor (an empty `VisualTreeAsset`) |
 | Release check | `ViewBindingsAssertions.AssertReleased(view.Bindings)` throws unless the bindings are disposed and `LiveCount == 0` | nothing |
 
+## Source generator
+
+An opt-in Roslyn source generator writes the repetitive part of a ViewModel: the notifying
+property around a field and the command property around a method. Nothing changes for a
+hand-written ViewModel. A class that uses neither attribute gets no generated code, and every
+type and sample in this page keeps working as written.
+
+Two attributes drive it (`Cuvara.UIToolkit.ViewModel`):
+
+- `[ObservableProperty]` on a field: the generator adds a public `[CreateProperty]` property whose
+  setter goes through `Set` and raises only when the value changed.
+- `[UICommand]` on a method: the generator adds a get-only `UICommand`, `UICommand<T>`,
+  `AsyncUICommand` or `AsyncUICommand<T>` property, created on first get.
+
+The class must be `partial` and derive from `BindableViewModel` (every ViewModel base in this
+package does).
+
+### Before and after
+
+By hand:
+
+```csharp
+public sealed class WalletViewModel : BaseScreenViewModel
+{
+    private readonly IWalletService wallet;
+    private int gold;
+    private UICommand closeCommand;
+    private AsyncUICommand<string> buyCommand;
+
+    public WalletViewModel(IWalletService wallet) => this.wallet = wallet;
+
+    [CreateProperty]
+    public int Gold
+    {
+        get => this.gold;
+        set
+        {
+            if (this.Set(ref this.gold, value)) this.NotifyAlso(nameof(this.GoldCaption));
+        }
+    }
+
+    [CreateProperty]
+    public string GoldCaption => $"{this.gold} gold";
+
+    public UICommand Close => this.closeCommand ??= new UICommand(() => this.Nav.PopAsync().Forget());
+
+    public AsyncUICommand<string> Buy => this.buyCommand ??= this.AsyncCommand<string>(
+        (itemId, ct) => this.wallet.BuyAsync(itemId, ct), () => this.gold > 0);
+}
+```
+
+With the attributes:
+
+```csharp
+public sealed partial class WalletViewModel : BaseScreenViewModel
+{
+    private readonly IWalletService wallet;
+
+    [ObservableProperty(nameof(GoldCaption))]
+    private int gold;
+
+    public WalletViewModel(IWalletService wallet) => this.wallet = wallet;
+
+    [CreateProperty]
+    public string GoldCaption => $"{this.gold} gold";
+
+    [UICommand]
+    private void Close() => this.Nav.PopAsync().Forget();
+
+    [UICommand(CanExecute = nameof(HasGold))]
+    private UniTask BuyAsync(string itemId, CancellationToken ct) => this.wallet.BuyAsync(itemId, ct);
+
+    private bool HasGold => this.gold > 0;
+}
+```
+
+The generator adds `Gold`, `CloseCommand` and `BuyCommand` to the partial class. The View binds
+`nameof(WalletViewModel.Gold)` and `vm.CloseCommand` as it did before.
+
+### `[ObservableProperty]`
+
+Put it on a private instance field. The property name comes from the field name: a leading `_` or
+`m_` is removed, then the first letter is upper-cased. `gold`, `_gold` and `m_gold` all give `Gold`.
+
+| Argument or member | Meaning |
+|---|---|
+| `[ObservableProperty("A", "B")]` | After the value changed, also raise `A` and `B` (computed properties), in that order. Use `nameof`. An unknown name is a warning (`CUVUI007`), and the code is still generated. |
+| `partial void On<Name>Changed(T value)` | Generated declaration with no body. Implement it in your part of the class to react to a change. It runs after the notifications, once per change, and not when the value is equal. Left unimplemented, the call is removed by the compiler. |
+
+The setter is the one you would write: `if (this.Set(ref field, value, "Name")) { Notify(...); On<Name>Changed(value); }`.
+`Set` compares with `EqualityComparer<T>.Default`, so an equal write raises nothing.
+
+### `[UICommand]`
+
+Put it on an instance method. The command property is named after the method with a trailing
+`Async` removed and `Command` added: `Save` and `SaveAsync` both give `SaveCommand`. The backing
+field is the same name in camel case (`saveCommand`).
+
+| Method signature | Generated type |
+|---|---|
+| `void M()` | `UICommand` |
+| `void M(T arg)` | `UICommand<T>` |
+| `UniTask M()` or `UniTask M(CancellationToken ct)` | `AsyncUICommand` |
+| `UniTask M(T arg)` or `UniTask M(T arg, CancellationToken ct)` | `AsyncUICommand<T>` |
+
+The return type is the non-generic `Cysharp.Threading.Tasks.UniTask`. A method without a
+`CancellationToken` parameter is wrapped, and the token is dropped.
+
+| Option | Effect |
+|---|---|
+| `CanExecute = nameof(X)` | `X` is a `bool` property, a `bool` field or a parameterless `bool` method of the class. The command reads it for `CanExecute`. Not set: the command can always execute. |
+| `Lifetime` | When the class has an instance property named `Lifetime` of type `CancellationToken` (a `BaseScreenViewModel` has one), an async command gets it as its lifetime token. No such property: no lifetime token. |
+
+The command is created on first get and is the same instance afterwards. The generated command
+property has no setter.
+
+`CanExecute` reads state; it does not subscribe to it. When the state changes, call
+`RaiseCanExecuteChanged()` on the command, as for a hand-written command.
+
+### Diagnostics
+
+A misuse is an error from the generator, with a line in the source. It never produces broken
+code: the generator leaves out the member (or the whole class for 001 and 002) and says why. The
+category is `Cuvara.UIToolkit.SourceGenerator`.
+
+| Id | Severity | Meaning | Fix |
+|---|---|---|---|
+| `CUVUI001` | Error | The class, or a type that contains it, is not `partial`. Nothing is generated for the class. | Add `partial` to the class and to each containing type. |
+| `CUVUI002` | Error | The class does not derive from `BindableViewModel`. Nothing is generated for the class. | Derive from `BindableViewModel` or one of the screen ViewModel bases. |
+| `CUVUI003` | Error | A generated member (property, command property, backing field or hook) has the name of an existing or inherited member, or of another generated member. | Rename the field or the method, or remove the hand-written member. An implemented `On<Name>Changed` is allowed. |
+| `CUVUI004` | Error | The `[ObservableProperty]` field is `const`, `static` or `readonly`, its name gives no valid property name (`_`, `m_`, `_1st`), or its type is less accessible than the generated public property (for example a private nested type in a public class). Nothing is generated for the field. | Use a plain instance field with a name that gives an identifier and a type at least as accessible as the class. |
+| `CUVUI005` | Error | The `[UICommand]` target is not an ordinary method of the class (a local function, a property or event accessor, an operator, a finalizer or an explicit interface implementation), or the method is `static` or generic, has a `ref`, `out` or `in` parameter, a ref-like or pointer parameter, a parameter type less accessible than the generated public command property, too many parameters, a second parameter that is not a `CancellationToken`, or a return type other than `void` or `UniTask`. | Use one of the signatures in the table above on a method of the class. |
+| `CUVUI006` | Error | The `CanExecute` name is not a `bool` property, `bool` field or parameterless `bool` method of the class. | Name a member of that kind. It must be an instance member. |
+| `CUVUI007` | Warning | An `AlsoNotify` name is not a property of the class. The property is still generated. | Fix the name. Use `nameof`. |
+
+To silence `CUVUI007`, use `-nowarn` or an `.editorconfig` severity entry: a `#pragma warning disable`
+in the source does not reach it.
+
+### Where the generator lives
+
+The built analyzer is `Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll`. Its `.meta` carries
+the `RoslynAnalyzer` label and enables no platform. It sits inside the folder of the
+`Cuvara.UIToolkit` assembly definition, so Unity runs it for that assembly and for every assembly
+that references it, and for no other. You add no reference and no setting. A consumer
+assembly that references `Cuvara.UIToolkit` can use the attributes at once.
+
+The source is in `Tools~/SourceGenerator/`. Unity ignores folders that end in `~`, so Unity never
+compiles it. It has its own `dotnet test` project with snapshot tests of the generated code. See
+`Tools~/SourceGenerator/README.md` to change the generator and rebuild the DLL.
+
+Rider and Visual Studio read the analyzers that Unity writes into the generated `.csproj` files,
+so the generated members show in code completion and in navigation. After you add an attribute,
+let Unity regenerate the project files.
+
+### Limits
+
+- **The generated property is always `public` with a public getter and setter.** For a property
+  with a private setter, write the property by hand, as in "A screen" above.
+- **No partial properties.** Unity compiles C# 9, so the field carries the attribute and the
+  generator adds the property. The field and the property are two members.
+- **Other source generators do not see the generated members.** Roslyn generators run side by
+  side and do not read each other's output. A class that uses `[GeneratePropertyBag]` does not get
+  the generated properties in its generated property bag. This package does not use
+  `[GeneratePropertyBag]`: a binding finds a `[CreateProperty]` member through the reflection
+  property bag of `Unity.Properties`, as it does for a hand-written property.
+- **IL2CPP.** The generated code is ordinary C# 9 compiled into the consumer assembly. It uses no
+  reflection emit and no runtime code generation, and its `[CreateProperty]` members behave like
+  hand-written ones. This was checked by compiling the generated code with Unity's own compiler.
+  A device IL2CPP build (Android or WebGL) was not run for this release. Run one before you depend
+  on it in a shipped game.
+- **A pragma does not silence a diagnostic.** See the note under the table.
+- **Fields that are not private** are accepted without a diagnostic. Keep the field private so
+  that only the property is public.
+
 ## Generating a screen
 
 **Assets > Cuvara > Create Screen** writes a ViewModel + bound View (+ UXML, USS and a test
