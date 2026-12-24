@@ -43,3 +43,25 @@ The navigator binds and unbinds the view automatically.
 | InfoPopup | Popup | Single "Got it" close button |
 | ConfirmPopup | Popup | Cancel / OK, logs on confirm |
 | SettingsPopup | Popup | Music + SFX sliders, fullscreen toggle |
+
+## Source generator
+
+The ViewModels in this sample use the package's source generator (`[ObservableProperty]` and
+`[UICommand]`), so they are `partial` classes:
+
+- Generated properties: `LifecycleText`, `DepthText` (Main screen); `LifecycleText`, `StateText`,
+  `DepthText` (Second screen); `Title`, `Body` (Confirm popup); `MusicVolume`, `SfxVolume`,
+  `Fullscreen` (Settings popup). Each comes from a private field marked `[ObservableProperty]`.
+  The settings log their change in an `On<Name>Changed` partial hook.
+- Generated commands: `InfoCommand`, `ConfirmCommand`, `SettingsCommand`, `InventoryCommand`,
+  `ReplaceCommand`, `PushCommand`, `ModalCommand`, `PopCommand`, `PopToRootCommand`,
+  `CancelCommand`, `OkCommand`, and `CloseCommand` in three popups. Each comes from a method
+  marked `[UICommand]`. The popups hide the protected base `Close()` with `private new void Close()`
+  so the generated command keeps the name `CloseCommand`.
+- A generated property has a public setter, where the hand-written version had a private one.
+- The view code and every binding path are the same as before.
+
+The other samples are hand-written on purpose, so you can compare both styles.
+
+The generator ships inside the package as an analyzer: no setup, no extra package. See the
+Source generator section of `Documentation~/MVVM.md`.
