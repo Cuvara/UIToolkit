@@ -34,8 +34,8 @@ namespace Cuvara.UIToolkit.Editor
     ///
     /// <para><b>MVVM since 0.12:</b> a screen is a ViewModel (<c>BaseScreenViewModel</c> /
     /// <c>BasePopupViewModel</c>) plus a <c>BaseBindableView&lt;TViewModel&gt;</c>; an item is a
-    /// row ViewModel plus a <c>BaseBindableItemView&lt;TItem&gt;</c>. No <c>IXxxView</c>
-    /// interface and no presenter are generated (<c>Documentation~/MVVM.md</c>).</para>
+    /// row ViewModel plus a <c>BaseBindableItemView&lt;TItem&gt;</c>. Nothing else is
+    /// generated for the code side (<c>Documentation~/MVVM.md</c>).</para>
     ///
     /// <para><b>What changed from the frozen GameFoundation wizard:</b></para>
     /// <list type="bullet">

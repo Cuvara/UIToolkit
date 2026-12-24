@@ -8,9 +8,8 @@ binding. A screen is two classes:
 - a **View** — the only layer that knows UI Toolkit: it queries its elements and declares
   bindings to the ViewModel. It has no interface to implement and raises no events.
 
-The MVP presenter bases (`BaseUIToolkitScreenPresenter`, `BaseUIToolkitPopupPresenter`) are
-deprecated in 0.12 and removed in 0.13. Moving an existing screen:
-[MIGRATION-0.12.md](MIGRATION-0.12.md).
+MVVM is the package's only screen pattern. Upgrading from 0.12: [MIGRATION-0.13.md](MIGRATION-0.13.md).
+Moving a screen written before 0.12: [MIGRATION-0.12.md](MIGRATION-0.12.md).
 
 ## Layers
 
@@ -28,10 +27,11 @@ Services / ECS bridge  ->  ViewModel  ->  (data binding)  ->  View  ->  UI Toolk
 | View | `BaseBindableView<TViewModel>` | its UXML elements, `ViewBindings`, converters | services, navigation decisions |
 | Row view | `BaseBindableItemView<TItem>` | its row elements | the list's data source |
 
-The navigator drives a ViewModel exactly as it drove a presenter — it implements the same
-`IUIToolkitScreenPresenter` contract — so `RegisterScreen<TViewModel, TView>`,
-`PushAsync<TViewModel>()`, `PushAsync<TViewModel, TModel>(model)`, Back, modal options,
-suspend/resume, retention and the ECS auto-sink binder are unchanged.
+Every screen ViewModel implements `IUIToolkitScreen[<TModel>]`, the contract the navigator
+drives (`IScreenNavigator.Top`, `ScreenActivated` and `ScreenDeactivated` are typed by it).
+The navigator, `RegisterScreen<TViewModel, TView>`, `PushAsync<TViewModel>()`,
+`PushAsync<TViewModel, TModel>(model)`, Back, modal options, suspend/resume, retention and the
+ECS auto-sink binder all work on it.
 
 ## A screen
 
@@ -123,8 +123,7 @@ the ViewModel is constructed: expose commands and lists as get-only properties a
 the constructor. `BindableList` content is swapped with `ReplaceAll`, never by replacing the
 instance.
 
-If `OnInitializeAsync` throws, the half-built screen is disposed and never reaches the stack —
-the same guarantee as before.
+If `OnInitializeAsync` throws, the half-built screen is disposed and never reaches the stack.
 
 ## Binding rules
 
@@ -235,8 +234,7 @@ rebound as the control recycles, and **every row view, pooled ones included, is 
 the bindings are released**. For a multi-template list all kinds share one row ViewModel base
 type (`TItem`) and one view type (`TItemView : BaseBindableItemView<TItem>`). The adapters
 behind them are `UIToolkitGridAdapter<TItem, TItemView>` and
-`UIToolkitMultiTemplateListAdapter<TItem, TItemView>`; the presenter-based, non-generic-view
-adapters of the same names are `[Obsolete]` and are removed in 0.13.
+`UIToolkitMultiTemplateListAdapter<TItem, TItemView>`.
 
 ## Views outside the navigator
 
@@ -245,11 +243,11 @@ A HUD panel or a hand-placed widget is a `BaseBindableView<TViewModel>` too. Its
 
 ## ECS
 
-Nothing in `Runtime/Ecs/` changed. A ViewModel implements `IViewModelSink<TBoundary>` and
+`Runtime/Ecs/` has no UI Toolkit type. A ViewModel implements `IViewModelSink<TBoundary>` and
 writes its properties in `Push`; the `Set` guard turns an identical push into no binding work.
-`EcsAutoSinkBinder` attaches the sinks of an activated screen ViewModel exactly as it did for a
-presenter. The ECS rule holds: ECS code never touches a `VisualElement`, and the bridge →
-sink → ViewModel path involves no UI type. Reference: `Samples~/EcsHud`.
+`EcsAutoSinkBinder` attaches the sinks of every activated screen ViewModel. The ECS rule
+holds: ECS code never touches a `VisualElement`, and the bridge → sink → ViewModel path
+involves no UI type. Reference: `Samples~/EcsHud`.
 
 ## Testing
 

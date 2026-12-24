@@ -3,11 +3,11 @@
 Status: **plan only**. Nothing here is implemented. v1 written 2026-08-21; **v2 same day**,
 after the premise changed.
 
-> **0.12 note (MVVM).** This plan was written for MVP, so it says "presenter" throughout. Since
-> 0.12 the lifecycle it describes is driven on a screen **ViewModel** (`BaseScreenViewModel`):
-> `OnBindAsync` is `OnInitializeAsync`, the view is bound to the ViewModel before it, and the
-> presenter bases are deprecated (removed in 0.13). The lifecycle states, ordering, scopes and
-> teardown guarantees are unchanged. Current reference: [MVVM.md](MVVM.md).
+> **MVVM note.** This is a design-history document, written before the screen pattern settled.
+> The names in it are the shipped ones: a screen is a **ViewModel** (`BaseScreenViewModel`),
+> reached through `IUIToolkitScreen`, and its bind hook is `OnInitializeAsync`. The View is
+> bound to the ViewModel before that hook runs. The lifecycle states, scopes and teardown
+> guarantees hold. Current reference: [MVVM.md](MVVM.md).
 
 ---
 
@@ -22,25 +22,25 @@ Two measured facts drive the rewrite:
    `RegisterScreenManager`, `IScreenManager`, or any of it. This is **greenfield, not a port**.
 2. The package has **no screen flow at all**. Present: `BaseUIToolkitView`, `UIToolkitViewFactory`,
    `RootUIDocument` + layers, three collection adapters, SafeArea/PanelScale, `BackNavigationSource`,
-   the ECS bridge, `IPresenterInstantiator`, `IVisualTreeAssetLoader`. **Absent**: any manager,
-   navigation, stack, modal handling, Open/Close/Hide flow, or presenter base *for a screen*
-   (`BaseUIToolkitItemPresenter` is for rows inside a collection). The screen-side presenter bases,
-   the view backend and the back-navigation policy all stayed in GameFoundation and are now orphaned.
+   the ECS bridge, `IVisualTreeAssetLoader`. **Absent**: any manager,
+   navigation, stack, modal handling, Open/Close/Hide flow, or base class *for a screen*.
+   The screen-side base classes, the view backend and the back-navigation policy all stayed in
+   GameFoundation and are now orphaned.
 
 | v1 section | Fate in v2 | Why |
 |---|---|---|
 | §1.1 "extend the incumbent, do not replace it" | **DELETED** | There is no incumbent. Replaced by §1 "the package owns the flow". |
-| §1.2 "two nested lifetimes, because ScreenManager caches" | **REWRITTEN, conclusion changed** | The reasoning was *forced* by `typeToLoadedScreenPresenter`. Freed from it, I re-decided and **flipped the default to destroy-on-close** (§6). The two lifetimes survive but are now *scope* + *activation*, not *scope* + *open cycle*, and they are chosen, not inherited. |
-| §2 developer-facing API | **REWRITTEN** | No `SignalBus`/`ILoggerManager` in a presenter constructor any more. Registration became explicit and AOT-safe. Step count re-derived. |
+| §1.2 "two nested lifetimes, because ScreenManager caches" | **REWRITTEN, conclusion changed** | The reasoning was *forced* by `ScreenManager`'s per-type screen cache. Freed from it, I re-decided and **flipped the default to destroy-on-close** (§6). The two lifetimes survive but are now *scope* + *activation*, not *scope* + *open cycle*, and they are chosen, not inherited. |
+| §2 developer-facing API | **REWRITTEN** | No `SignalBus`/`ILoggerManager` in a screen constructor any more. Registration became explicit and AOT-safe. Step count re-derived. |
 | §3 states / transitions | **KEPT, simplified** | The state machine was sound. It loses the "reopen from cache" edges that only existed because of the incumbent's caching, and gains Suspended/Resumed. |
 | §4 async & cancellation | **KEPT, simplified** | The shared-load/`openGeneration` machinery existed to protect the incumbent's shared `typeToPendingScreen`. With per-open scopes the token story collapses to one linked CTS. The verified VContainer facts are unchanged and still load-bearing. |
 | §5 stack & navigation API | **REWRITTEN** | Was "map onto `IScreenManager`". Now the package defines the API. Back-at-root is now settled explicitly (§5.4) rather than deferred. |
 | §6 reuse vs recreate | **REWRITTEN, conclusion changed** | v1 said retain-by-default *because the incumbent did*. v2 says **destroy-by-default, retain opt-in**, and neutralises the cost by caching the `VisualTreeAsset` instead of the view. |
 | §7 where the tree lives while hidden | **KEPT** | Still `display:none` via a layer. The v1 correction (hide must reparent) is now just how it is built. |
-| §8 data binding | **KEPT VERBATIM** | Nothing about `SetBinding`/`dataSource` depended on the host. Conclusion stands. |
+| §8 data binding | **KEPT, then reversed in 0.12** | Nothing about `SetBinding`/`dataSource` depended on the host. The v2 conclusion (plain setters) was later reversed; §8 records both. |
 | §9 ECS path | **KEPT, improved** | The bridge is package-owned and unchanged. Sink registration becomes **automatic** (§9.2) — the author no longer writes it at all. |
 | §10 failure modes | **REWRITTEN** | Two of the entries were defects in `ScreenManager`, now fixed on the fork and irrelevant here. Replaced with the failure modes of the *new* design. |
-| §11 testability | **REWRITTEN, blocker removed** | v1's headline blocker — presenters need `SignalBus` + `ILoggerManager` — **is gone**. A package presenter's constructor takes only its own dependencies. |
+| §11 testability | **REWRITTEN, blocker removed** | v1's headline blocker — screens need `SignalBus` + `ILoggerManager` — **is gone**. A package screen's constructor takes only its own dependencies. |
 | §12 migration | **MOSTLY MOOT, kept honestly** | See §12: nothing to unwind, nothing to sequence around six consumers. What survives is the *ordering within the package* and one real carry-over. |
 | §13 wizard generation | **REWRITTEN** | The wizard lives in GameFoundation, which is frozen. §13 now says what that means. |
 | §14 disagreements | **RESTRUCTURED, none dropped** | v1's six complaints all targeted GameFoundation. They are **not** moot: §14.1 recasts each as a "do not inherit this" design rule with a named enforcement point, which is worth more than a bug report against a frozen fork. §14.2 adds new ones about this package. |
@@ -48,8 +48,8 @@ Two measured facts drive the rewrite:
 | **NEW §17** | Naming constraints imposed by `check_standalone.py` | The gate bans the obvious names. This bites at implementation time and nowhere else, so it is written down. |
 
 **What v1 got right and is preserved unchanged:** the verified VContainer facts (§0.1), the
-`display:none` layer decision, the plain-setters-over-`SetBinding` argument, the ECS adapter
-boundary, and the principle that the author never writes teardown code.
+`display:none` layer decision, the ECS adapter boundary, and the principle that the author never
+writes teardown code.
 
 ---
 
@@ -121,18 +121,18 @@ recording, not one I derived.** If the decision is reversed, §1 is the section 
 
 ### 1.2 Lifetimes — re-argued from scratch, conclusion changed
 
-v1 concluded "two nested lifetimes" because `ScreenManager` caches presenters per type forever
+v1 concluded "two nested lifetimes" because `ScreenManager` caches screens per type forever
 and calls `Dispose()` on close while keeping the object alive. That constraint is gone. So:
 
 **Chosen: a screen's lifetime IS a VContainer child scope, spanning open → close.**
 
 ```
-nav.PushAsync<InventoryPresenter>()
-    -> resolver.CreateScope(b => { register view, presenter, screen services })
-    -> presenter opens
+nav.PushAsync<InventoryViewModel>()
+    -> resolver.CreateScope(b => { register view, ViewModel, screen services })
+    -> ViewModel opens
        ...
     -> nav.PopAsync()
-    -> scope.Dispose()   // presenter, view, subscriptions, screen services, ECS sinks — all at once
+    -> scope.Dispose()   // ViewModel, view, subscriptions, screen services, ECS sinks — all at once
 ```
 
 One concept, one `Dispose`, nothing for the author to remember. This is the direction the
@@ -145,7 +145,7 @@ must **stop doing work**: no ECS pushes into a `display:none` tree, no service p
 
 | Lifetime | Spans | Holds | Released by |
 |---|---|---|---|
-| **Screen scope** (`IScopedObjectResolver`) | `Push` → `Pop` | view, presenter, screen-scoped services, everything in `ScreenSubscriptions` | `scope.Dispose()` on pop |
+| **Screen scope** (`IScopedObjectResolver`) | `Push` → `Pop` | view, ViewModel, screen-scoped services, everything in `ScreenSubscriptions` | `scope.Dispose()` on pop |
 | **Activation** | `Activate` → `Deactivate` (covered / uncovered) | ECS sink registrations, per-activation subscriptions | the base class, automatically (§9.2) |
 
 The author writes code for neither. That is the point.
@@ -175,8 +175,8 @@ public sealed class UILifetimeScope : LifetimeScope
         builder.RegisterScreenFlow();                             // NEW: navigator, asset cache, back source
 
         // One line per screen. Generated (§13); hand-written only if you skip the generator.
-        builder.RegisterScreen<InventoryPresenter, InventoryView>("Inventory");
-        builder.RegisterPopup <ConfirmPresenter,   ConfirmView>  ("Confirm");
+        builder.RegisterScreen<InventoryViewModel, InventoryView>("Inventory");
+        builder.RegisterPopup <ConfirmViewModel,   ConfirmView>  ("Confirm");
     }
 }
 ```
@@ -187,7 +187,7 @@ public sealed class UILifetimeScope : LifetimeScope
 Assets/UI/Screens/Inventory/
     Inventory.uxml
     Inventory.uss
-    InventoryScreen.cs          # ViewModel + IView + View + Presenter, one file
+    InventoryScreen.cs          # ViewModel + View, one file
 ```
 
 ```csharp
@@ -197,85 +197,92 @@ namespace UI.Screens.Inventory
     using Cuvara.UIToolkit.Ecs;
     using Cuvara.UIToolkit.Flow;
     using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
     using Cysharp.Threading.Tasks;
+    using System.Linq;
     using System.Threading;
+    using Unity.Properties;
     using UnityEngine.UIElements;
-
-    // ---- ViewModel: plain data. No VisualElement, no VisualTreeAsset, no UIDocument. ----
-    public readonly struct InventoryRowVm
-    {
-        public readonly string Name; public readonly int Count;
-        public InventoryRowVm(string n, int c) { this.Name = n; this.Count = c; }
-    }
 
     public sealed class InventoryModel { public string CharacterId; }
 
-    // ---- View: the ONLY layer that knows VisualElement. ----
-    public interface IInventoryView : IUIToolkitView
+    // ---- Row ViewModel: notifying properties for one row. No VisualElement. ----
+    public sealed class InventoryRowViewModel : BindableViewModel
     {
-        ListView Items { get; }
-        Button   Close { get; }
-        void     RenderHeader(string title, int weightKg);
+        public InventoryRowViewModel(string name, int count) { this.Name = name; this.Count = count; }
+
+        [CreateProperty] public string Name  { get; }
+        [CreateProperty] public int    Count { get; }
     }
 
-    public sealed class InventoryView : BaseUIToolkitView, IInventoryView
-    {
-        private readonly Label title, weight;
-        public ListView Items { get; }
-        public Button   Close { get; }
-
-        // The (VisualTreeAsset) ctor is the one UIToolkitViewFactory calls. Do not change it.
-        public InventoryView(VisualTreeAsset asset) : base(asset)
-        {
-            this.StretchToParent();
-            this.title  = this.Root.Q<Label>("title");
-            this.weight = this.Root.Q<Label>("weight");
-            this.Items  = this.Root.Q<ListView>("items");
-            this.Close  = this.Root.Q<Button>("btn-close");
-        }
-
-        public void RenderHeader(string t, int kg) { this.title.text = t; this.weight.text = $"{kg} kg"; }
-    }
-
-    // ---- Presenter: plain C#. No UIDocument, no VisualElement, no framework base ctor. ----
-    public sealed class InventoryPresenter
-        : BaseUIToolkitScreenPresenter<IInventoryView, InventoryModel>,
+    // ---- ViewModel: plain C#. No UIDocument, no VisualElement, no reference to its View. ----
+    public sealed class InventoryViewModel
+        : BaseScreenViewModel<InventoryModel>,
           IViewModelSink<CarryWeightVm>                       // opt-in: ECS pushes, auto-bound (§9.2)
     {
         private readonly IInventoryService inventory;
-        private readonly VisualTreeAsset   rowTemplate;
+        private int weightKg;
 
         // Pure constructor injection. Nothing framework-shaped is forced in here.
-        public InventoryPresenter(IInventoryService inventory, [ScreenAsset("InventoryRow")] VisualTreeAsset rowTemplate)
+        public InventoryViewModel(IInventoryService inventory)
         {
-            this.inventory   = inventory;
-            this.rowTemplate = rowTemplate;
+            this.inventory = inventory;
+            this.Close = new UICommand(() => this.Nav.PopAsync().Forget());
         }
 
-        // The ONLY bind entry point. `subs` and `ct` are required parameters, so they
-        // cannot be forgotten, and there is no other overload to reach for.
-        protected override async UniTask OnBindAsync(InventoryModel model, ScreenSubscriptions subs, CancellationToken ct)
+        // Get-only: the View binds to this instance once; content is swapped, never the list.
+        public BindableList<InventoryRowViewModel> Rows { get; } = new();
+
+        public UICommand Close { get; }
+
+        [CreateProperty]
+        public int WeightKg
         {
-            subs.Clicked(this.View.Close, () => this.Nav.PopAsync().Forget());
+            get => this.weightKg;
+            private set { if (this.Set(ref this.weightKg, value)) this.NotifyAlso(nameof(this.WeightText)); }
+        }
 
-            var rows = new UIToolkitListAdapter<InventoryRowVm, InventoryRowView, InventoryRowPresenter>(
-                this.View.Items, this.rowTemplate, itemHeight: 64f);
-            subs.Add(rows);                                        // IDisposable -> released with the scope
+        [CreateProperty]
+        public string WeightText => $"{this.weightKg} kg";
 
-            subs.Add(this.inventory.Changed.Subscribe(_ => Refresh().Forget()));
+        // The ONLY initialize entry point. `subs` and `ct` are required parameters, so they
+        // cannot be forgotten, and there is no other overload to reach for. The View is already
+        // bound, so values appear as they load.
+        protected override async UniTask OnInitializeAsync(InventoryModel model, ScreenSubscriptions subs, CancellationToken ct)
+        {
+            subs.Add(this.inventory.Changed.Subscribe(_ => Refresh().Forget()));   // IDisposable -> released with the scope
             await Refresh();
 
             async UniTask Refresh()
             {
                 var page = await this.inventory.GetItemsAsync(model.CharacterId, ct);
-                this.View.RenderHeader("Inventory", page.TotalWeight);
-                rows.SetItems(page.Rows);                          // virtualized; no rebuild storm
+                this.WeightKg = page.TotalWeight;
+                this.Rows.ReplaceAll(page.Rows.Select(r => new InventoryRowViewModel(r.Name, r.Count)));
             }
         }
 
-        // ECS -> adapter -> ViewModel -> here -> View. Main thread, change-driven.
+        // ECS -> adapter -> boundary value -> here -> bound View. Main thread, change-driven.
         // Registered when this screen activates, unregistered when it deactivates. Not by you.
-        public void Push(in CarryWeightVm vm) => this.View.RenderHeader("Inventory", vm.Kg);
+        public void Push(in CarryWeightVm vm) => this.WeightKg = vm.Kg;
+    }
+
+    // ---- View: the ONLY layer that knows VisualElement. ----
+    public sealed partial class InventoryView : BaseBindableView<InventoryViewModel>
+    {
+        // The (VisualTreeAsset) ctor is the one UIToolkitViewFactory calls. Do not change it.
+        public InventoryView(VisualTreeAsset asset) : base(asset)
+        {
+            this.StretchToParent();
+            this.AssignQueries(this.Root);              // generated typed queries (UXML-CODEGEN.md)
+        }
+
+        protected override void OnBind(InventoryViewModel vm, ViewBindings b)
+        {
+            b.Text(this.WeightLabel, nameof(InventoryViewModel.WeightText));
+            b.Command(this.CloseButton, vm.Close);
+            // InventoryRowView : BaseBindableItemView<InventoryRowViewModel> (MVVM.md, Lists).
+            b.List(this.ItemList, vm.Rows, () => new InventoryRowView(this.ItemList.itemTemplate));
+        }
     }
 }
 ```
@@ -283,18 +290,18 @@ namespace UI.Screens.Inventory
 ### 2.3 Opening it
 
 ```csharp
-await this.nav.PushAsync<InventoryPresenter, InventoryModel>(new InventoryModel { CharacterId = id });
+await this.nav.PushAsync<InventoryViewModel, InventoryModel>(new InventoryModel { CharacterId = id });
 ```
 
 ### 2.4 Step count
 
 | # | Step | Hand-typed? |
 |---|---|---|
-| 1 | Run the generator → `Inventory.uxml`, `Inventory.uss`, `InventoryScreen.cs`, `InventoryPresenterTests.cs` | no |
+| 1 | Run the generator → `Inventory.uxml`, `Inventory.uss`, `InventoryScreen.cs`, `InventoryViewModelTests.cs` | no |
 | 2 | Give the UXML its loader key (Addressables address, or a dictionary entry) | one string |
-| 3 | `builder.RegisterScreen<InventoryPresenter, InventoryView>("Inventory");` | **generated** into a partial (§13); one line if hand-written |
-| 4 | Write the body of `OnBindAsync` — the actual screen | yes, this is the work |
-| 5 | `await nav.PushAsync<InventoryPresenter, InventoryModel>(model);` | one line |
+| 3 | `builder.RegisterScreen<InventoryViewModel, InventoryView>("Inventory");` | **generated** into a partial (§13); one line if hand-written |
+| 4 | Write the body of `OnInitializeAsync` — the actual screen | yes, this is the work |
+| 5 | `await nav.PushAsync<InventoryViewModel, InventoryModel>(model);` | one line |
 
 **Four steps plus the screen's own logic**, and of those four only step 2 and step 5 are
 genuinely typed. **Zero lifecycle code**: no `Dispose` override, no `UnregisterCallback`, no
@@ -311,8 +318,8 @@ instead:
    exercises **neither IL2CPP nor the stripper**, so the quickest build **cannot validate it**
    and a green result there is misleading. An explicit generic registration is checked by the
    compiler and needs none of that.
-2. **It is real constructor injection.** `RegisterScreen<TPresenter,TView>` registers the
-   presenter type, so VContainer builds it with its actual dependencies. `Instantiate(Type)` off
+2. **It is real constructor injection.** `RegisterScreen<TViewModel,TView>` registers the
+   ViewModel type, so VContainer builds it with its actual dependencies. `Instantiate(Type)` off
    a service locator is what the contract's "no service locators" clause is about, and v1 had to
    argue for a carve-out. v2 does not need one.
 3. **It is greppable.** "Which screens exist?" is answered by reading one file.
@@ -335,12 +342,12 @@ Suspended/Resumed replaces them.
                             ┌──────────── Creating ────────────────┐
                             │  CreateScope · load VisualTreeAsset  │ ASYNC · MAY FAIL
                             │  · CloneTree · construct view        │
-                            │  · resolve presenter                 │
+                            │  · resolve ViewModel                 │
                             └──────────────┬───────────────────────┘
                                            │ fail ► scope.Dispose(); rethrow; stack unchanged
                                            ▼
                                       Constructed
-                                           │  OnBindAsync(model, subs, ct)   ASYNC · MAY FAIL
+                                           │  OnInitializeAsync(model, subs, ct)   ASYNC · MAY FAIL
                                            ▼
                                        Binding ──fail──► scope.Dispose(); rethrow
                                            │
@@ -361,15 +368,15 @@ Suspended/Resumed replaces them.
                                   Closing   (PlayOutroAnim · detach)
                                      │
                                      ▼
-                                  Disposed   (scope.Dispose(); presenter, view,
+                                  Disposed   (scope.Dispose(); ViewModel, view,
                                               subs, screen services all released)
 ```
 
 | Transition | Where | May fail? | On failure |
 |---|---|---|---|
-| `Registered → Creating` | `ScreenNavigator.PushAsync`, main thread, awaited | **yes** — missing key, no `(VisualTreeAsset)` ctor, unresolvable presenter dependency, no `RootUIDocument` | dispose the half-built scope, leave the stack untouched, rethrow to the caller |
+| `Registered → Creating` | `ScreenNavigator.PushAsync`, main thread, awaited | **yes** — missing key, no `(VisualTreeAsset)` ctor, unresolvable ViewModel dependency, no `RootUIDocument` | dispose the half-built scope, leave the stack untouched, rethrow to the caller |
 | `Creating → Constructed` | `UIToolkitViewFactory.Create` | no — `CloneTree` is synchronous, so there is no readiness gap and no `IsReadyToUse` flag | — |
-| `Constructed → Binding → Opening` | `OnBindAsync` | **yes** — it calls services | dispose the scope, stack untouched, rethrow. **A failed open leaves no half-open screen.** |
+| `Constructed → Binding → Opening` | `OnInitializeAsync` | **yes** — it calls services | dispose the scope, stack untouched, rethrow. **A failed open leaves no half-open screen.** |
 | `Opening → Active` | `View.Open()` + intro | should not; a tween library can | force alpha 1 in a `finally`, log, land in `Active` |
 | `Active ⇄ Suspended` | navigator, **synchronous** | no | — |
 | `Active/Suspended → Closing → Disposed` | `PopAsync`, awaited, runs outro | should not | force detach in a `finally`; **never** abort teardown |
@@ -383,7 +390,7 @@ Suspended/Resumed replaces them.
 | Scope | **alive** | disposed |
 | ECS sinks / activation subscriptions | unbound | released with the scope |
 | Visual tree | retained, reparented to `HiddenLayer` (`display:none`) | detached and dropped |
-| Resume path | `Resume()` — no rebind unless the presenter opts in | n/a — a new `Push` builds a new instance |
+| Resume path | `Resume()` — no rebind unless the ViewModel opts in | n/a — a new `Push` builds a new instance |
 
 **`Suspend` reparents.** v1 found that the incumbent's `HideView` did *not*, leaving a covered
 screen laid out and drawn at opacity 0. Building it fresh means simply doing it right: `Suspend`
@@ -401,7 +408,7 @@ Per-open scopes collapse v1's three-token story to two, and the developer sees o
 | Token | Lifetime | Source | Cancelled by |
 |---|---|---|---|
 | Scene token | the scene scope | `IAsyncStartable.StartAsync(ct)` on a scene entry point — **verified** cancelled on `scope.Dispose()` (`PlayerLoopItem.cs:337-346`) | scene unload |
-| **Screen token** (`ct` in `OnBindAsync`) | `Push` → `Pop` | a linked CTS created by the navigator when the screen scope is created, linked to the scene token | `scope.Dispose()` on pop, and on scene unload through the link |
+| **Screen token** (`ct` in `OnInitializeAsync`) | `Push` → `Pop` | a linked CTS created by the navigator when the screen scope is created, linked to the scene token | `scope.Dispose()` on pop, and on scene unload through the link |
 
 The base class owns the CTS and disposes it with the scope. **The author never constructs one
 and never cancels one** — they receive `ct` and pass it to every `await`.
@@ -423,7 +430,7 @@ as one — that distinction is the difference between a clean log and a log nobo
 
 ### 4.3 Opened twice in the same frame
 
-Two `PushAsync<InventoryPresenter>()` in one frame now means **two instances**, which is almost
+Two `PushAsync<InventoryViewModel>()` in one frame now means **two instances**, which is almost
 never wanted. The navigator serialises pushes through a single in-flight queue:
 
 ```csharp
@@ -440,7 +447,7 @@ one place v1's behaviour was surprising-and-undocumented; here it is a named enu
 
 ### 4.4 No `async void`, anywhere
 
-v1's §4.4 was about `BaseScreenPresenterCore.SetView` being `async void` — unobservable
+v1's §4.4 was about the fork's base-class `SetView` being `async void` — unobservable
 exceptions on the critical path. Building fresh, the rule is simply: **every lifecycle method
 returns `UniTask` or `void`-and-is-synchronous. No `async void` in `Runtime/Flow/`.** Worth a
 review checklist line, because `async void` compiles silently and is easy to reach for when an
@@ -458,16 +465,16 @@ namespace Cuvara.UIToolkit.Flow
     // NOT "IScreenManager" — check_standalone.py bans that identifier. See §17.
     public interface IScreenNavigator
     {
-        ScreenLifecycleState StateOf<TPresenter>() where TPresenter : IUIToolkitScreenPresenter;
+        ScreenLifecycleState StateOf<TScreen>() where TScreen : IUIToolkitScreen;
         int  Depth        { get; }
         bool IsBusy       { get; }                        // an operation is in flight
-        IUIToolkitScreenPresenter Top { get; }
+        IUIToolkitScreen Top { get; }
 
-        UniTask<TPresenter> PushAsync<TPresenter>()                                  where TPresenter : IUIToolkitScreenPresenter;
-        UniTask<TPresenter> PushAsync<TPresenter, TModel>(TModel model)              where TPresenter : IUIToolkitScreenPresenter<TModel>;
-        UniTask<TPresenter> ReplaceAsync<TPresenter>()                               where TPresenter : IUIToolkitScreenPresenter;
-        UniTask<TPresenter> ReplaceAsync<TPresenter, TModel>(TModel model)           where TPresenter : IUIToolkitScreenPresenter<TModel>;
-        UniTask<TPresenter> ShowModalAsync<TPresenter, TModel>(TModel model)         where TPresenter : IUIToolkitScreenPresenter<TModel>;
+        UniTask<TScreen> PushAsync<TScreen>()                              where TScreen : IUIToolkitScreen;
+        UniTask<TScreen> PushAsync<TScreen, TModel>(TModel model)          where TScreen : IUIToolkitScreen<TModel>;
+        UniTask<TScreen> ReplaceAsync<TScreen>()                           where TScreen : IUIToolkitScreen;
+        UniTask<TScreen> ReplaceAsync<TScreen, TModel>(TModel model)       where TScreen : IUIToolkitScreen<TModel>;
+        UniTask<TScreen> ShowModalAsync<TScreen, TModel>(TModel model)     where TScreen : IUIToolkitScreen<TModel>;
 
         UniTask PopAsync();
         UniTask PopToRootAsync();
@@ -477,8 +484,8 @@ namespace Cuvara.UIToolkit.Flow
         RootBackPolicy RootBackPolicy { get; set; }
         event Action   RootBackRequested;
 
-        event Action<IUIToolkitScreenPresenter> ScreenActivated;
-        event Action<IUIToolkitScreenPresenter> ScreenDeactivated;
+        event Action<IUIToolkitScreen> ScreenActivated;
+        event Action<IUIToolkitScreen> ScreenDeactivated;
     }
 }
 ```
@@ -489,7 +496,7 @@ that has one forwards these in one line.
 
 ### 5.2 The stack
 
-A real `List<ScreenEntry>` used as a stack, where `ScreenEntry` is `{ scope, presenter, options }`.
+A real `List<ScreenEntry>` used as a stack, where `ScreenEntry` is `{ scope, screen, options }`.
 
 | Operation | Effect |
 |---|---|
@@ -508,7 +515,7 @@ Modals go into `RootUIDocument.OverlayLayer`, screens into `ShowLayer`, suspende
 Declared at registration, not guessed from an attribute:
 
 ```csharp
-builder.RegisterPopup<ConfirmPresenter, ConfirmView>("Confirm",
+builder.RegisterPopup<ConfirmViewModel, ConfirmView>("Confirm",
     ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
 ```
 
@@ -621,14 +628,14 @@ fresh:
 
 1. **It makes the model one concept instead of two.** Scope == screen lifetime == open→close.
    `scope.Dispose()` is the entire teardown story. With retention, the author has to hold "the
-   presenter survives close, so `Dispose` does not mean what it means everywhere else in C#" —
+   ViewModel survives close, so `Dispose` does not mean what it means everywhere else in C#" —
    which is precisely the confusion that produced GameFoundation's unregister-then-register
    pattern in every generated template. **The convenience argument and the correctness argument
    point the same way here**, which is rare enough to be worth acting on.
 2. **It deletes the stale-data class of bug.** A retained character-select screen shows the
    previous account's characters after logout until something rebinds it. There is no version of
    that bug in a design that rebuilds.
-3. **`OnBindAsync` runs exactly once per instance**, so it cannot double-register anything, so
+3. **`OnInitializeAsync` runs exactly once per instance**, so it cannot double-register anything, so
    the whole failure mode disappears rather than being defended against.
 
 ### What it costs, and why the cost is small
@@ -654,16 +661,16 @@ it is the piece v1 did not have.
 
 ```csharp
 // Default — destroyed on pop, rebuilt on next push.
-builder.RegisterScreen<InventoryPresenter, InventoryView>("Inventory");
+builder.RegisterScreen<InventoryViewModel, InventoryView>("Inventory");
 
 // Opt-in retention: the scope survives pop and the instance is reused.
-builder.RegisterScreen<WorldMapPresenter, WorldMapView>("WorldMap", ScreenOptions.Retain);
+builder.RegisterScreen<WorldMapViewModel, WorldMapView>("WorldMap", ScreenOptions.Retain);
 ```
 
 `Retain` is for screens where rebuilding is genuinely visible: a very large tree, or a screen
 holding expensive derived state (a rendered minimap texture). It buys latency with memory and
 with the stale-data hazard, so it is a per-screen decision made in one greppable place, and a
-retained screen's `OnBindAsync` **does** re-run on each push — with `subs` cleared in between, so
+retained screen's `OnInitializeAsync` **does** re-run on each push — with `subs` cleared in between, so
 the double-registration hazard is still structurally impossible.
 
 **Scene teardown** disposes every scope and releases every cached asset. That is one call the
@@ -685,11 +692,11 @@ Unchanged from v1 in decision; unchanged in reasoning; now simply built correctl
 **Decision: reparent into `ClosedLayer`**, whose UXML already carries `display: none`
 (`Runtime/Managers/RootUIDocument.uxml`, element `root-ui-closed`).
 
-**The trap, which must be in the presenter base's XML doc:** under a `display: none` ancestor,
+**The trap, which must be in the screen base class's XML doc:** under a `display: none` ancestor,
 descendants have no resolved layout — `resolvedStyle.width`, `element.layout`, `worldBound` are
 zero or stale until one layout pass after resume. Therefore:
 
-- Never measure in `OnBindAsync`. Measure in a one-shot `GeometryChangedEvent` handler, and the
+- Never measure in `OnInitializeAsync`. Measure in a one-shot `GeometryChangedEvent` handler, and the
   base should ship the affordance so nobody hand-rolls it: `subs.OnFirstGeometry(el, cb)`.
 - `ListView` with `CollectionVirtualizationMethod.FixedHeight` is safe (heights are declared).
   `DynamicHeight` measures, so a list bound while suspended computes a wrong viewport.
@@ -702,37 +709,40 @@ ancestor's `display:none` short-circuits it, so the two compose. Keep both; docu
 
 ---
 
-## 8. Data binding — unchanged from v1
+## 8. Data binding — plain setters in v1 and v2, reversed in 0.12
 
-**Default: plain setters. `SetBinding`/`dataSource`: not in v1 of the flow.**
+v1 and v2 of this plan chose **plain setters** for the first release of the flow and deferred
+`SetBinding` / `dataSource`. Availability was not the argument: all of `SetBinding(BindingId,
+Binding)`, `dataSource`, `dataSourcePath` and `dataSourceType` are present in 6000.3.9f1
+(verified). The arguments were three:
 
-All of `SetBinding(BindingId, Binding)`, `dataSource`, `dataSourcePath`, `dataSourceType` are
-present in 6000.3.9f1 (verified). The argument against is not availability:
+- Asserting that a binding produced the right text needs a live panel, because a `dataSource`
+  binding is resolved by the panel.
+- `dataSourcePath` in UXML puts a property-path string into a file the contract calls "structure
+  only", and a renamed field then fails silently at runtime instead of at build.
+- The View class would stop being the single place that knows how the screen is populated.
 
-- The contract requires the Presenter to transform data into a ViewModel and the View to render
-  it, and requires the Presenter to be testable with a **mocked view interface and no
-  `VisualElement`**. A `dataSource` binding is resolved by the panel, so asserting that a binding
-  produced the right text requires a live panel — exactly what the testability clause rules out.
-  `view.RenderHeader(title, kg)` is asserted on a mock in one line.
-- `dataSourcePath` in UXML puts property-path knowledge into the UXML file. The contract says
-  UXML is "structure only … and the names/classes the View queries". A path string is a data
-  contract, not structure, and it is not compiler-checked — a renamed ViewModel field fails
-  silently at runtime instead of at build.
-- The View class stops being the single place that knows how the screen is populated, which is
-  the layering the contract exists to protect.
+0.12 reversed the decision with those arguments answered, not ignored:
 
-**When to revisit:** a row template with eight-plus fields, bound thousands of times, where the
-per-bind setter calls show up in a profile. We are nowhere near that. Revisit with a capture,
-not an opinion.
+- **Testing** moved to the ViewModel. It is plain C#: a test constructs it, executes commands
+  and asserts properties with no panel. Only the wiring itself needs a live panel
+  ([MVVM.md](MVVM.md#testing)).
+- **Paths** are declared in C# with `nameof` through `ViewBindings`, never in UXML, so a rename
+  fails at build.
+- **Layering** holds: the View is still the only layer that names a `VisualElement`, and it
+  declares its bindings once in `OnBind`.
+
+The rules for a bound source — notify on real change, `[CreateProperty]`, `nameof` paths,
+converters in the View — are in [MVVM.md](MVVM.md#binding-rules). What each moment of a screen's
+life uses:
 
 | Moment | Path |
 |---|---|
-| open | `PushAsync` → `OnBindAsync(model, subs, ct)` → `service.GetAsync(ct)` → `view.Render(vm)` |
-| service-driven change | `subs.Add(service.Changed.Subscribe(...))` → recompute → `view.Render(vm)` |
-| ECS-driven change | bridge → `IViewModelSink.Push(vm)` → `view.Render(vm)` (§9) |
-| list, partial | `adapter.RefreshItems()` |
-| list, source identity changed | `adapter.SetItems(rows)` |
-| **never** | per frame. `ITickable` on a presenter is a design smell; say so in review. |
+| open | `PushAsync` → `OnInitializeAsync(model, subs, ct)` → `service.GetAsync(ct)` → ViewModel properties set → bound elements update |
+| service-driven change | `subs.Add(service.Changed.Subscribe(...))` → recompute → ViewModel properties set |
+| ECS-driven change | bridge → `IViewModelSink.Push(vm)` → ViewModel properties set (§9) |
+| list | `BindableList.ReplaceAll(rows)` or a single mutation; `b.List` refreshes the control |
+| **never** | per frame. `ITickable` on a ViewModel is a design smell; say so in review. |
 
 ---
 
@@ -758,11 +768,11 @@ v1 had the author write `subs.Add(EcsSinkRegistration.Bind(bridge, this))` in `B
 argued it belonged in the open-cycle bag rather than the scope so that a closed-but-retained
 screen stops receiving pushes.
 
-**v2 removes the line entirely.** The presenter base detects sink implementation and binds on
-**activate**, unbinds on **deactivate**:
+**v2 removes the line entirely.** `EcsAutoSinkBinder` detects sink implementation when the
+navigator raises `ScreenActivated`, binds on **activate** and unbinds on **deactivate**:
 
 ```csharp
-// BaseUIToolkitScreenPresenter — pseudocode, runs in the base, never in a screen
+// EcsAutoSinkBinder — pseudocode, runs in the binder, never in a screen
 protected internal void OnActivate()
 {
     foreach (var sinkInterface in this.GetType().GetInterfaces()
@@ -782,12 +792,12 @@ Consequences, all of them good:
   invisible-work problem v1 identified, now solved structurally instead of by convention.
 - `scope.Dispose()` is the backstop if a screen is destroyed while active.
 
-The reflection here is once per presenter type and cacheable, and it is over the presenter's own
+The reflection here is once per screen type and cacheable, and it is over the screen's own
 interfaces rather than over a container — it is not a service locator. It does need `[Preserve]`
 consideration under IL2CPP; §15 records that as a thing to verify on an Android build, because
 per `CLAUDE.md` a Windows build cannot validate it.
 
-### 9.3 How the presenter gets the bridge
+### 9.3 How the screen gets the bridge
 
 Systems live in the `World`; DI objects live in a scope. Two options; take the second.
 
@@ -799,7 +809,7 @@ world.GetExistingSystemManaged<CarryWeightBridge>()
 builder.RegisterInstance(World.DefaultGameObjectInjectionWorld.GetOrCreateSystemManaged<CarryWeightBridge>());
 ```
 
-One line per bridge at bootstrap turns every presenter's ECS dependency into an ordinary
+One line per bridge at bootstrap turns every screen's ECS dependency into an ordinary
 constructor parameter a test can substitute.
 
 ---
@@ -812,10 +822,10 @@ failure modes this design actually has.
 
 | Failure | What prevents it (structure, not discipline) |
 |---|---|
-| **Leaked event subscription** | `OnBindAsync(model, subs, ct)` — `subs` is a **required parameter** and there is no other bind entry point. Everything registered through it is released by `scope.Dispose()`. With destroy-by-default, `OnBindAsync` runs once per instance, so double-registration is not merely defended against, it is unreachable. |
-| **Presenter outliving its view** | Both are `Lifetime.Scoped` in the same scope, created together and disposed together. There is no code path that disposes one and not the other. `View` is nulled in teardown and every base access goes through a `RequireView()` that throws naming the screen key. |
+| **Leaked event subscription** | `OnInitializeAsync(model, subs, ct)` — `subs` is a **required parameter** and there is no other bind entry point. Everything registered through it is released by `scope.Dispose()`. With destroy-by-default, `OnInitializeAsync` runs once per instance, so double-registration is not merely defended against, it is unreachable. |
+| **ViewModel outliving its view** | Both are `Lifetime.Scoped` in the same scope, created together and disposed together. There is no code path that disposes one and not the other. The ViewModel holds no reference to its View, so there is nothing to dangle. |
 | **Double-open / two instances of one screen** | The navigator serialises operations (`IsBusy`), and `ScreenOptions.Single` (the default) brings an existing instance forward instead of creating a second. `Multiple` is the opt-in. |
-| **Screen referencing a disposed scope** | Everything is **constructor-injected**, so there is no resolver field to use later. The navigator holds the scope, not the presenter. If someone does hold one, VContainer's own `ObjectDisposedException` names it. |
+| **Screen referencing a disposed scope** | Everything is **constructor-injected**, so there is no resolver field to use later. The navigator holds the scope, not the ViewModel. If someone does hold one, VContainer's own `ObjectDisposedException` names it. |
 | **ECS sink surviving its screen** | The author never registers it (§9.2). Bind on activate, unbind on deactivate, scope disposal as backstop. `EcsViewModelBridge` sets `Enabled = false` at zero sinks, so even a bug degrades to "system idle". |
 | **Work continuing in a covered screen** | Suspend unbinds sinks *and* reparents into `display:none`, so both the push path and the layout path stop. |
 | **A cancelled open logged as an error** | `PopAsync` during `Creating` cancels the token; the navigator catches `OperationCanceledException` **specifically** and disposes quietly. Any other exception is logged and rethrown. |
@@ -830,49 +840,47 @@ failure modes this design actually has.
 
 ### 11.1 The blocker, and its removal
 
-v1's §11.3 said: constructing a presenter needs `SignalBus` + `ILoggerManager`, so a screen
+v1's §11.3 said: constructing a screen needs `SignalBus` + `ILoggerManager`, so a screen
 author's test assembly must reference five GameFoundation/UniT assemblies, and the package can
 never ship doubles for them because `check_standalone.py` forbids it.
 
-**That evaporates.** A package presenter's constructor takes only its own dependencies:
+**That evaporates.** A package screen's constructor takes only its own dependencies:
 
 ```csharp
-public InventoryPresenter(IInventoryService inventory, VisualTreeAsset rowTemplate)
+public InventoryViewModel(IInventoryService inventory)
 ```
 
 No framework base-class constructor arguments at all. This is, on its own, a strong argument for
 the premise change, and it is worth stating because it was the single worst thing about v1.
 
-**Design rule that keeps it true:** `BaseUIToolkitScreenPresenter` has a **parameterless
-protected constructor**. Anything the base needs — the navigator, the bridge locator, the view —
+**Design rule that keeps it true:** `BaseScreenViewModel` has a **parameterless
+protected constructor**. Anything the base needs — the navigator, the bridge locator —
 is set by the flow through internal setters after construction, not demanded through the ctor.
 The moment the base takes a constructor parameter, every screen's ctor and every screen's test
 grows it. That is a one-line decision with a large blast radius; make it deliberately.
 
-### 11.2 A presenter test, no scene, no `UIDocument`, no `VisualElement`
+### 11.2 A ViewModel test, no scene, no `UIDocument`, no `VisualElement`
 
 ```csharp
 [Test]
-public async Task OnBind_RendersEveryRow_AndLeaksNothing()
+public async Task Push_LoadsEveryRow_AndLeaksNothing()
 {
-    var view = new FakeInventoryView();          // implements IInventoryView; no VisualElement
     var svc  = new FakeInventoryService(rows: 3);
-    var subs = new ScreenSubscriptions();
-    var sut  = new InventoryPresenter(svc, rowTemplate: null);
+    var host = new TestNavigatorHost(svc);       // TestSupport: a ScreenNavigator over fake layers and loader
 
-    sut.AttachForTest(view);                     // TestSupport; sets the internal view field
-    await sut.BindForTest(new InventoryModel { CharacterId = "c1" }, subs, CancellationToken.None);
+    var sut = await host.Navigator.PushAsync<InventoryViewModel, InventoryModel>(
+        new InventoryModel { CharacterId = "c1" });
 
-    Assert.AreEqual(3, view.LastRows.Count);
-    Assert.AreEqual("Inventory", view.LastTitle);
+    Assert.AreEqual(3, sut.Rows.Count);
+    Assert.AreEqual("12 kg", sut.WeightText);
 
-    subs.Dispose();
-    Assert.AreEqual(0, subs.LiveCount, "OnBindAsync leaked a subscription");
+    await host.Navigator.PopAsync();
+    Assert.AreEqual(0, host.Subscriptions.LiveCount, "OnInitializeAsync leaked a subscription");
 }
 ```
 
-`subs.LiveCount` after disposal is what makes the leak class **testable rather than merely
-discouraged**. Every generated test file includes that assertion.
+`ScreenSubscriptions.LiveCount` after close is what makes the leak class **testable rather than
+merely discouraged**. Every generated test file includes that assertion.
 
 ### 11.3 What the package SHIPS so nobody writes their own
 
@@ -913,8 +921,8 @@ is nothing to preserve: the game wires GameFoundation nowhere, and there are no 
    UI, combat UI, HP bars, damage numbers, anything with a `Transform`, `Animator`, DOTween or
    `ParticleSystem`, and anything pooled and spawned frequently, for prefab/uGUI. Nothing in this
    plan touches that, and nothing here should be read as making it legacy.
-3. **The orphaned GameFoundation types** — `BaseUIToolkitScreenPresenter`,
-   `BaseUIToolkitPopupPresenter`, `UIToolkitScreenViewBackend`, `UIToolkitBackNavigation` — are
+3. **The orphaned GameFoundation types** — its UI Toolkit screen and popup base classes,
+   `UIToolkitScreenViewBackend`, `UIToolkitBackNavigation` — are
    now dead code in a frozen fork. They are also the **best available reference implementation**
    for what is being rebuilt: the popup flow, the layer parenting, the back policy. Read them
    before writing the package equivalents; do not reference them.
@@ -926,7 +934,7 @@ is nothing to preserve: the game wires GameFoundation nowhere, and there are no 
 | **0** | `ScreenSubscriptions`, `ScreenLifecycleState`, `ScreenOptions`, `Runtime/TestSupport/` + doubles | unit tests, no panel |
 | **1** | `BackNavigationSource` → `Func<bool>` (breaking; §5.4), `SeenCount`/`HandledCount` split, tests asserting **propagation** not just the counter | PlayMode test with a real panel |
 | **2** | `IScreenAssetCache` + refcounting + release-on-teardown | unit tests over `FakeVisualTreeAssetLoader` |
-| **3** | `IUIToolkitScreenPresenter`, `BaseUIToolkitScreenPresenter<TView[,TModel]>`, `BaseUIToolkitPopupPresenter<…>` | presenter tests, no scene (§11.2) |
+| **3** | `IUIToolkitScreen`, `BaseScreenViewModel[<TModel>]`, `BasePopupViewModel[<TModel>]` | ViewModel tests, no scene (§11.2) |
 | **4** | `IScreenNavigator` + `ScreenNavigator`: stack, push/pop/replace, suspend/resume, `IsBusy` serialisation | `TestNavigatorHost`, headless |
 | **5** | `RegisterScreenFlow()` / `RegisterScreen<,>()` / `RegisterPopup<,>()` in the VContainer assembly | integration test in a throwaway project — CI already bootstraps one |
 | **6** | Modals: overlay layer, `DimsBelow`, `CloseOnTapOutside`, **one test per flag** (§5.3) | PlayMode |
@@ -942,7 +950,7 @@ is 0.1.0 with one known consumer — cheapest it will ever be.
 
 **The generator situation changed and not for the better.** `ViewCreatorWizard` lives in
 `Packages/com.gdk.core/Editor/Tools/ViewCreatorWizard/`, which is frozen. Its UI Toolkit templates
-emit `BaseUIToolkitScreenPresenter` from the GameFoundation namespace, `[ScreenInfo]`,
+emit a screen base class from the GameFoundation namespace, `[ScreenInfo]`,
 `[Preserve]`, and `SignalBus`/`ILoggerManager` constructors — **every one of which is wrong for
 the package design**. v1 planned to amend it; that is no longer available.
 
@@ -961,11 +969,11 @@ Three options, and I recommend the second:
 2. **`{Name}.uss`** — the existing wizard emits none and puts inline `style="…"` in the UXML,
    which contradicts the contract's "prefer reusable classes over duplicated blocks". Emit a real
    stylesheet and reference it.
-3. `{Name}Screen.cs` — ViewModel + `I{Name}View` + `{Name}View` + `{Name}Presenter`, with
-   `OnBindAsync(model, subs, ct)` and **no lifecycle boilerplate whatsoever**. Specifically: no
+3. `{Name}Screen.cs` — `{Name}ViewModel` + `{Name}View`, with
+   `OnInitializeAsync(model, subs, ct)` and **no lifecycle boilerplate whatsoever**. Specifically: no
    `Dispose` override, and none of the `clicked -= ; clicked += ;` dance that the current
    templates carry and that §10 makes unreachable.
-4. `{Name}PresenterTests.cs` — the §11.2 skeleton **including the `subs.LiveCount == 0`
+4. `{Name}ViewModelTests.cs` — the §11.2 skeleton **including the `subs.LiveCount == 0`
    assertion**, and with the correct asmdef references, because a generated test that does not
    compile on first run gets deleted and never comes back.
 5. **`ScreenRegistrations.g.cs`** — a partial holding one `RegisterScreen<,>` line per generated
@@ -973,7 +981,7 @@ Three options, and I recommend the second:
    and greppable.
 
 Hand-written, always: the UXML element structure, the USS beyond the scaffold, the ViewModel
-shape, the service interface, and the body of `OnBindAsync`. That is the screen; everything else
+shape, the service interface, and the body of `OnInitializeAsync`. That is the screen; everything else
 is scaffolding and should not be typed.
 
 ---
@@ -989,9 +997,9 @@ discovering them at v0.6. Each is a design rule with a named enforcement point.
 
 | # | The hazard, as observed in the frozen fork | The rule for this package | Enforced by |
 |---|---|---|---|
-| 1 | **Service locator on the hot path.** `GetCurrentContainer()` has three call sites in `ScreenFlow` — `ScreenManager.cs:363` constructs every presenter through it, `BaseScreenPresenterCore.cs:123` resolves the asset manager through it — and the repo's own `CLAUDE.md` documents it as the "service locator fallback", which the UI contract forbids outright. | **No `GetCurrentContainer()` equivalent anywhere in `Runtime/`.** Presenters are constructor-injected; the navigator holds the scope. Where the flow genuinely must construct by runtime `Type`, that carve-out is **stated in the package's own docs** rather than left as a contradiction for a reader to find. §2.4 removed the need for it: `RegisterScreen<TPresenter,TView>` is generic, so nothing is constructed by `Type` at all. | code review; the absence is greppable |
+| 1 | **Service locator on the hot path.** `GetCurrentContainer()` has three call sites in `ScreenFlow` — `ScreenManager.cs:363` constructs every screen through it, `BaseScreenPresenterCore.cs:123` resolves the asset manager through it — and the repo's own `CLAUDE.md` documents it as the "service locator fallback", which the UI contract forbids outright. | **No `GetCurrentContainer()` equivalent anywhere in `Runtime/`.** Screens are constructor-injected; the navigator holds the scope. Where the flow genuinely must construct by runtime `Type`, that carve-out is **stated in the package's own docs** rather than left as a contradiction for a reader to find. §2.4 removed the need for it: `RegisterScreen<TViewModel,TView>` is generic, so nothing is constructed by `Type` at all. | code review; the absence is greppable |
 | 2 | **`Dispose()` meaning two different things.** `CloseViewAsync` and `HideView` both call `Dispose()` on an object that then keeps living and is reopened. In C#, and specifically in VContainer, `IDisposable` means end of life. **This is the root of the unregister-then-register pattern** in every generated template, and it is the one I most want carried across. | **`Dispose()` means end of life and nothing else.** Close and suspend have their own names — `CloseAsync`, `Suspend`, `Resume` — and the only `Dispose` in the flow is `scope.Dispose()`, which really does end the screen. | §3's state machine; the fact that §6's destroy-by-default makes scope-end and screen-end the same moment |
-| 3 | **Presenter bases demanding framework services in the constructor.** `BaseScreenPresenterCore(SignalBus, ILoggerManager)` forces both into every screen's ctor and every screen's test, which is why the contract's "testable as plain C#" clause stayed aspirational. | **`BaseUIToolkitScreenPresenter` has a parameterless protected constructor.** Everything the base needs — navigator, view, bridges — is set through internal setters after construction. Stated as a design rule in §11.1 because it is one line with a large blast radius. | §11.2's test compiles with no framework references, or the rule was broken |
+| 3 | **Screen base classes demanding framework services in the constructor.** `BaseScreenPresenterCore(SignalBus, ILoggerManager)` forces both into every screen's ctor and every screen's test, which is why the contract's "testable as plain C#" clause stayed aspirational. | **`BaseScreenViewModel` has a parameterless protected constructor.** Everything the base needs — navigator, view, bridges — is set through internal setters after construction. Stated as a design rule in §11.1 because it is one line with a large blast radius. | §11.2's test compiles with no framework references, or the rule was broken |
 | 4 | **A status enum that conflates "never loaded" with "closed".** `ScreenStatus { Opened, Closed, Hide, Destroyed }` cannot answer "is this loaded?" or "is an open in flight?", which is why v1 was forced to add a *parallel* enum rather than extend it — the original being public and `switch`ed on in six repos. | **`ScreenLifecycleState` carries every state the flow actually has** — `Registered, Creating, Constructed, Binding, Opening, Active, Suspended, Closing, Disposed` (§3). No parallel enum is needed because the first one is right. | §3; `ScreenLifecycleRecorder` in TestSupport asserts legal sequences |
 | 5 | **Inert attribute flags.** Measured, not recalled: `IsEnableBlur` and `IsCloseWhenTapOutside` each appear in exactly one file — their own declaration — and are read **zero** times, while `IsOverlay` is read seven times across two files. Two of three declared popup options did nothing and warned about nothing. | **A flag nothing reads does not ship.** Every `ScreenOptions` member has a test that fails if its behaviour is removed (§5.3). | one test per flag, in stage 6 |
 | 6 | **Namespace/folder mismatch.** `GameFoundation.Scripts.UIModule.UITK.Presenter` lives in `Scripts/UIModuleUITK/Presenter/`, against the repo convention that namespace mirrors folder. | **Namespaces mirror folders from the first file.** `Cuvara.UIToolkit.Flow` lives in `Runtime/Flow/`. Trivial to hold from the start, annoying to fix later. | code review |
@@ -1005,7 +1013,7 @@ what makes the tests writable.
 1. **`check_standalone.py` bans the names this layer wants.** `IScreenManager`, `IScreenPresenter`,
    `IScreenView`, `BaseScreenPresenter`, `ScreenStatus` are all on `BANNED_SYMBOLS` with word
    boundaries. The package must therefore call its own things `IScreenNavigator`,
-   `IUIToolkitScreenPresenter`, `IUIToolkitScreenView`, `ScreenLifecycleState`. **I think this is
+   `IUIToolkitScreen`, `ScreenLifecycleState`. **I think this is
    correct and should stay** — the gate is doing exactly its job, and the awkwardness is a
    feature, since a type called `IScreenManager` in this package would be genuinely confusable
    with the frozen one. But it must be decided **before** the first type is named, because
@@ -1034,7 +1042,7 @@ what makes the tests writable.
    it because "rebuild a 2000-element world map on every open" is a real objection I cannot answer
    otherwise. But it is the flag most likely to be reached for casually and then to cause a bug
    that looks like a data problem. Mitigation: no `Retain` without a comment saying why, enforced
-   in review, and a `ScreenLifecycleRecorder` assertion in that screen's test that `OnBindAsync`
+   in review, and a `ScreenLifecycleRecorder` assertion in that screen's test that `OnInitializeAsync`
    re-runs on every push.
 
 5. **Serialising all navigation through `IsBusy` will be felt.** Two rapid taps on two different
@@ -1048,7 +1056,7 @@ what makes the tests writable.
 
 | Question | What would settle it |
 |---|---|
-| Does per-screen `CreateScope` cost enough to matter, given `VCONTAINER_ECS_INTEGRATION` makes every `Dispatch()` resolve `ContainerLocal<IEnumerable<ComponentSystemBase>>` and sort world helpers? | Profiler capture of 50 `CreateScope`+`Dispose` cycles in a build with Entities present. If non-trivial, the navigator avoids `RegisterEntryPoint` in screen scopes and calls presenter hooks directly. **This is the single measurement most likely to change the design.** |
+| Does per-screen `CreateScope` cost enough to matter, given `VCONTAINER_ECS_INTEGRATION` makes every `Dispatch()` resolve `ContainerLocal<IEnumerable<ComponentSystemBase>>` and sort world helpers? | Profiler capture of 50 `CreateScope`+`Dispose` cycles in a build with Entities present. If non-trivial, the navigator avoids `RegisterEntryPoint` in screen scopes and calls the ViewModel hooks directly. **This is the single measurement most likely to change the design.** |
 | Does §9.2's interface reflection survive IL2CPP with Minimal stripping? | An **Android** build — per `CLAUDE.md` a StandaloneWindows64 build is Mono2x with stripping disabled and validates neither. Verify with `strings` on the managed assembly using the UTF-8 heap for type names (not `strings -el`, which is for string literals) and a control search. |
 | Does `NavigationCancelEvent` reach the panel root with nothing focused? | PlayMode test: open a screen with no focusable element, send a synthetic cancel, assert the source's `SeenCount`. This decides whether §5.4's focus-on-activate mitigation is required or merely prudent. |
 | Does the fixed `BackNavigationSource` actually let Android exit at the root? | Device test with `RootBackPolicy.NotHandled` and an empty stack. Cannot be settled in the Editor. |
@@ -1084,7 +1092,7 @@ what makes the tests writable.
    two-for-two record on this codebase, so **plan for the fix rather than treating it as
    speculative.** Two nuances from that exercise, both worth importing as method:
    - v1 **understated** the `CleanUpAllScreen` defect. It said the loop "never calls
-     `DestroyView`"; in fact `BaseScreenPresenterCore.Dispose()` has an **empty body**, so the
+     `DestroyView`"; in fact the fork's screen base class `Dispose()` has an **empty body**, so the
      loop did nothing whatsoever before clearing the dictionary — and the `ScreenStatus != Opened`
      skip made it worse rather than safer, since a closed screen was still cached, still holding
      its Addressables handle, and about to be dropped unreferenced. When reading control flow,
@@ -1126,14 +1134,14 @@ have.** Deciding them now is cheap; renaming a public API later is not.
 | Wanted | Banned? | Use instead |
 |---|---|---|
 | `IScreenManager` | **yes** | `IScreenNavigator` |
-| `IScreenPresenter` | **yes** | `IUIToolkitScreenPresenter` |
+| `IScreenPresenter` | **yes** | `IUIToolkitScreen` |
 | `IScreenView` | **yes** | `IUIToolkitScreenView` (or reuse the existing `IUIToolkitView`) |
-| `BaseScreenPresenter<T>` | **yes** | `BaseUIToolkitScreenPresenter<T>` |
+| `BaseScreenPresenter<T>` | **yes** | `BaseScreenViewModel` |
 | `ScreenStatus` | **yes** | `ScreenLifecycleState` |
 | `ScreenNavigator`, `ScreenSubscriptions`, `ScreenOptions`, `ScreenLifecycleState`, `IScreenAssetCache`, `RootBackPolicy` | no | as written |
 | USS class names | must avoid `gdk` | prefix everything `cuvara-` — and fix `gf-safe-area` (§14.2) |
 
-Word boundaries matter: `\bIScreenPresenter\b` does **not** match inside
-`IUIToolkitScreenPresenter`, so the `UIToolkit` infix is what makes these names legal as well as
+Word boundaries matter: `\bIScreenView\b` does **not** match inside
+`IUIToolkitView`, so the `UIToolkit` infix is what makes these names legal as well as
 unambiguous. Verify any new public type name against the gate **before** it ships, by running
 `python3 .github/scripts/check_standalone.py` — it takes under a second.

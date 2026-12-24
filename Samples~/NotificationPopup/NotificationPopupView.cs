@@ -94,7 +94,7 @@ namespace Cuvara.UIToolkit.Samples.NotificationPopup
     ///
     /// <para>Note what is NOT here, because that is the point of the package's shape:</para>
     /// <list type="bullet">
-    /// <item>No presenter, no view interface, no C# events on the view. Values reach the
+    /// <item>No view interface and no C# events on the view. Values reach the
     /// elements through bindings and the buttons press commands on the
     /// <see cref="NotificationPopupViewModel"/>.</item>
     /// <item>No dependency injection and no navigator. The view is hosted by hand, so the
