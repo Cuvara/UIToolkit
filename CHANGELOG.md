@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-25
+
+Patch release: tests, CI and documentation. No runtime API or behaviour change.
+
+### Added
+
+- PlayMode tests for the SocialChat sample in `Samples~/SocialChat/Tests/` (assembly `Cuvara.UIToolkit.Samples.SocialChat.Tests`, 20 cases). They drive `SocialChatViewModel` and `SocialChatView` through a fake social chat service behind `IChatSource`: zone, party, guild and whisper tabs, send failure, rate limit and the 200-unit counter. Data bindings settle before each assertion.
+- PlayMode tests for the SocialFriendsGuilds sample in `Samples~/SocialFriendsGuilds/Tests/` (assembly `Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests`, 26 cases): SocialHub, friends add/accept/remove and presence, guild member list with `GuildPermissions`-gated actions, and matchmaking start/cancel/found. They drive the MVVM view models and views through fake social services shaped like the Netcode client social API, and settle data bindings before each assertion.
+
+### Changed
+
+- The CI `samples` job ("Compile and test samples") now also runs the PlayMode tests shipped under `Samples~/<Name>/Tests/`. It fails when a sample test assembly is missing from the results or executes zero tests (`check_samples.py --results`).
+- README: Install now leads with the Git URL route. The OpenUPM scoped registry section moved below it and is marked not yet listed, linking `Documentation~/OPENUPM.md`.
+
+### Fixed
+
+- Prototype transition tests wait for a transition to end with a frame-tolerant cap and measure the slide duration from its real start, so a slow CI runner no longer fails `SlideInMovesTheNewScreenAcrossThePanelInAboutItsDuration`.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added
