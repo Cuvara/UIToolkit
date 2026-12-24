@@ -907,15 +907,17 @@ namespace Cuvara.UIToolkit.Tests.Collections
         });
 
         [UnityTest]
-        public IEnumerator MultiTemplateList_OnAPanel_ScrollingReusesPooledViewsInsteadOfBuildingOnePerRow() => UniTask.ToCoroutine(async () =>
+        public IEnumerator MultiTemplateList_OnAPanel_ScrollingBuildsFewViewsAndAKindSwapReusesThePool() => UniTask.ToCoroutine(async () =>
         {
             const int rowCount = 80;
 
             var listView = this.BuildPanelListView();
             await SettleLong();
 
+            var items = Kinds(rowCount);
+
             // No fixed height: the dynamic path, which is the one this adapter defaults to.
-            using var adapter = new UIToolkitMultiTemplateListAdapter<KindViewModel, KindView>(listView, Kinds(rowCount), item => item.Kind, this.KindFactories());
+            using var adapter = new UIToolkitMultiTemplateListAdapter<KindViewModel, KindView>(listView, items, item => item.Kind, this.KindFactories());
 
             await SettleLong();
 
@@ -935,8 +937,23 @@ namespace Cuvara.UIToolkit.Tests.Collections
             Assert.That(adapter.CreatedSlotCount, Is.LessThan(rowCount / 2),
                 $"{adapter.CreatedSlotCount} views built for {rowCount} rows: the pool is not being used.");
 
-            Assert.That(adapter.PooledSlotReuseCount, Is.GreaterThan(0),
-                "No bind ever took a view out of a pool; the swap path builds every time.");
+            // A pure scroll may legitimately never touch the pool: a pool is only used when a
+            // shell is rebound to a row of a different kind. Rows alternate a, b, a, b and both
+            // kinds here have the same height, so when the list keeps an even number of shells,
+            // recycling a shell from row i to row i + N keeps its kind and no swap is needed.
+            // Whether that happens depends on viewport geometry, so the scroll cannot prove
+            // pooling. A one-row shift can: it moves every row down by one, so every realized
+            // shell is rebound to a row of the other kind, whatever the geometry.
+            Assert.That(adapter.CreatedShellCount, Is.GreaterThanOrEqualTo(2),
+                "Fewer than two shells were realized, so a kind swap cannot be told from a first bind.");
+
+            var reuseBeforeShift = adapter.PooledSlotReuseCount;
+
+            items.Insert(0, new KindViewModel("b", "inserted"));
+            await SettleLong();
+
+            Assert.That(adapter.PooledSlotReuseCount, Is.GreaterThan(reuseBeforeShift),
+                "Shifting every row by one made every shell change kind, yet no bind took a view out of a pool; the swap path builds every time.");
         });
 
         [UnityTest]
