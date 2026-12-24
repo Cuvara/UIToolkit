@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Cuvara.UIToolkit.Prototype.Tests.Generated
 {
-    /// <summary>Typed access to the named elements of Menu.uxml and events for its interactive elements. Bind it to the cloned tree; a Presenter subscribes to the events and calls Unbind (or Dispose) when the tree is released or bound again.</summary>
+    /// <summary>Typed access to the named elements of Menu.uxml and events for its interactive elements. Bind it to the cloned tree; the owning screen subscribes to the events and calls Unbind (or Dispose) when the tree is released or bound again.</summary>
     public sealed class MenuBindings : IDisposable
     {
         public const string UxmlName = "Menu";

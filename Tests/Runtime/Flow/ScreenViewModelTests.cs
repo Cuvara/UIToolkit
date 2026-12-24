@@ -130,9 +130,9 @@ namespace Cuvara.UIToolkit.Flow.Tests
     #endregion
 
     /// <summary>
-    /// MVVM screens through the real navigator: a <see cref="BaseScreenViewModel"/> takes the
-    /// presenter's place, and its <see cref="BaseBindableView{TViewModel}"/> is bound for exactly
-    /// as long as the screen's subscriptions live.
+    /// MVVM screens through the real navigator: a <see cref="BaseScreenViewModel"/> is the
+    /// screen, and its <see cref="BaseBindableView{TViewModel}"/> is bound for exactly as long as
+    /// the screen's subscriptions live.
     /// </summary>
     public class ScreenViewModelTests
     {
@@ -176,7 +176,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [TearDown]
         public void TearDown() { this.nav?.Dispose(); }
 
-        private VendorView TopView => (VendorView)((IUIToolkitScreenPresenter)this.nav.Top).View;
+        private VendorView TopView => (VendorView)((IUIToolkitScreen)this.nav.Top).View;
 
         [UnityTest]
         public IEnumerator PushingAViewModelScreen_BindsItsViewBeforeInitializing() => UniTask.ToCoroutine(async () =>
@@ -204,7 +204,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
         private VendorView TopViewOf(VendorViewModel viewModel)
         {
-            return ((IUIToolkitScreenPresenter)viewModel).View as VendorView;
+            return ((IUIToolkitScreen)viewModel).View as VendorView;
         }
 
         [UnityTest]
@@ -277,7 +277,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         public IEnumerator ReopeningARetainedScreen_RebindsTheSameViewToTheSameViewModel() => UniTask.ToCoroutine(async () =>
         {
             var first = await this.nav.PushAsync<RetainedViewModel>();
-            var view = (RetainedView)((IUIToolkitScreenPresenter)first).View;
+            var view = (RetainedView)((IUIToolkitScreen)first).View;
             await this.nav.PopAsync();
 
             // A retained screen keeps its subscriptions (and so its bindings) while hidden; the
