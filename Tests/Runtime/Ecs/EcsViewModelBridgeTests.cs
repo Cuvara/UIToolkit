@@ -80,7 +80,7 @@ namespace Cuvara.UIToolkit.Ecs.Tests
         }
     }
 
-    /// <summary>A sink that records what it was handed. What a Presenter is, minus the Presenter.</summary>
+    /// <summary>A sink that records what it was handed. What a screen ViewModel is, minus the screen.</summary>
     public sealed class RecordingSink : IViewModelSink<TestHudViewModel>
     {
         public readonly List<TestHudViewModel> Received = new();
@@ -95,7 +95,7 @@ namespace Cuvara.UIToolkit.Ecs.Tests
     /// <remarks>
     /// <para>That last part is the point rather than a convenience. The project's UI
     /// architecture contract routes ECS through
-    /// <c>adapter -&gt; Presenter -&gt; View -&gt; UI Toolkit</c>, and if this layer were
+    /// <c>adapter -&gt; ViewModel -&gt; View -&gt; UI Toolkit</c>, and if this layer were
     /// testable only with a live panel it would be evidence that the adapter had reached
     /// past the ViewModel. It cannot, so it is not.</para>
     ///
@@ -363,7 +363,7 @@ namespace Cuvara.UIToolkit.Ecs.Tests
         [Test]
         public void ARegistrationAddsTheSink_AndDisposingRemovesIt()
         {
-            // The leak this prevents is quiet: a sink keeps the Presenter alive, which keeps
+            // The leak this prevents is quiet: a sink keeps the ViewModel alive, which keeps
             // the View alive, which keeps the visual tree alive, long after the screen closed.
             var bridge = this.CreateBridge();
             var sink   = new RecordingSink();
@@ -465,7 +465,7 @@ namespace Cuvara.UIToolkit.Ecs.Tests
                 .ToList();
 
             Assert.That(offenders, Is.Empty,
-                $"{assembly.GetName().Name} must not reference UI Toolkit at all — ECS reaches UI through a ViewModel and a Presenter, never directly. Found: {string.Join(", ", offenders)}");
+                $"{assembly.GetName().Name} must not reference UI Toolkit at all — ECS reaches UI through a ViewModel and its View, never directly. Found: {string.Join(", ", offenders)}");
         }
 
         [Test]

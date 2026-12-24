@@ -11,10 +11,10 @@ namespace Cuvara.UIToolkit.Ecs
     /// </summary>
     /// <remarks>
     /// <para><b>This is the adapter, and it stops at the ViewModel.</b> It must never touch
-    /// a <c>VisualElement</c>, never hold a view reference, and never know a Presenter's
+    /// a <c>VisualElement</c>, never hold a view reference, and never know a screen ViewModel's
     /// concrete type. If <c>.Q&lt;Label&gt;(...)</c> ever appears in this assembly, the
     /// layering has been broken: the project's UI architecture contract routes ECS through
-    /// <c>adapter -&gt; Presenter -&gt; View -&gt; UI Toolkit</c>, and this class is only the
+    /// <c>adapter -&gt; ViewModel -&gt; View -&gt; UI Toolkit</c>, and this class is only the
     /// first arrow.</para>
     ///
     /// <para><b>Why <see cref="SystemBase"/> and not <c>ISystem</c>, and why no Burst.</b>
@@ -46,7 +46,7 @@ namespace Cuvara.UIToolkit.Ecs
     ///
     /// <para><b>Entity-to-sink mapping is by value, never by reference.</b> An
     /// <see cref="IComponentData"/> is unmanaged and cannot hold a <c>VisualElement</c>, a
-    /// Presenter, or anything else managed. If a host needs to route rows to different
+    /// ViewModel, or anything else managed. If a host needs to route rows to different
     /// sinks, the component carries a value key — an entity index/version pair or a stable
     /// game id — and the managed side keeps the key-to-sink map. Reaching for a managed
     /// component to dodge that is the wrong answer.</para>
@@ -75,7 +75,7 @@ namespace Cuvara.UIToolkit.Ecs
         /// <summary>Turns one component's data into a ViewModel. Pure; called on the main thread.</summary>
         /// <remarks>
         /// Keep it a conversion. Anything that reads another component, mutates the world, or
-        /// calls a service belongs above this layer — a Presenter asks a Service; an adapter
+        /// calls a service belongs above this layer — a screen ViewModel asks a Service; an adapter
         /// converts.
         /// </remarks>
         protected abstract TViewModel Convert(in TComponent component);
@@ -116,7 +116,7 @@ namespace Cuvara.UIToolkit.Ecs
             //
             // So the next pass runs unfiltered and unconditionally, once. Already-registered
             // sinks get one repeat push of a value they already have, which is idempotent
-            // for any sane Presenter and is much the lesser problem.
+            // for any sane sink and is much the lesser problem.
             this.catchUpPending  = true;
             this.hasPushedBefore = false;
         }

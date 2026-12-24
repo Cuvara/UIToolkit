@@ -159,7 +159,7 @@ namespace Cuvara.UIToolkit.Tests.TestSupport
                                new VisualElementViewLayer(new VisualElement())));
 
             var viewModel = await nav.PushAsync<ScreenVm>();
-            var view      = (FakeBindableView<ScreenVm>)((IUIToolkitScreenPresenter)viewModel).View;
+            var view      = (FakeBindableView<ScreenVm>)((IUIToolkitScreen)viewModel).View;
 
             Assert.That(view.Calls, Is.EqualTo(new[] { "BindTo" }));
             Assert.That(view.BoundViewModel, Is.SameAs(viewModel));

@@ -7,8 +7,7 @@ namespace Cuvara.UIToolkit.Collections
 
     /// <summary>
     /// A grid of <see cref="BaseBindableItemView{TItem}"/> cells over a virtualizing
-    /// <see cref="ListView"/> whose items are the ROWS. The MVVM replacement for
-    /// <see cref="UIToolkitGridAdapter{TModel,TView,TPresenter}"/>.
+    /// <see cref="ListView"/> whose items are the ROWS.
     /// </summary>
     /// <remarks>
     /// <para>Bind it from a View with <c>ViewBindings.Grid</c>; construct it directly only
@@ -18,8 +17,11 @@ namespace Cuvara.UIToolkit.Collections
     /// and <see cref="BaseBindableItemView{TItem}.UnbindItem"/> as the row recycles, and
     /// refreshes whenever the list changes.</para>
     ///
-    /// <para><b>Why a ListView of rows.</b> UI Toolkit ships no virtualizing grid (see the
-    /// presenter-based adapter for the full argument): <c>itemsSource</c> is the row count,
+    /// <para><b>Why a ListView of rows.</b> UI Toolkit 6000.3 ships no virtualizing grid.
+    /// <see cref="MultiColumnListView"/> is not one — its columns are fields of a single item,
+    /// sized and reordered by a header, not cells of a flow. A <see cref="ScrollView"/> with
+    /// <c>flex-wrap: wrap</c> is a real grid but has no virtualization at all: 500 cells means
+    /// 500 live elements. So the grid is a list of rows: <c>itemsSource</c> is the row count,
     /// one element is created per visible ROW, and each holds <see cref="CellsPerRow"/> cell
     /// views. The trailing partial row hides its unused cells with <c>display: none</c> and
     /// unbinds them, so no cell keeps showing a stale item.</para>
@@ -29,8 +31,8 @@ namespace Cuvara.UIToolkit.Collections
     /// the adapter also unsubscribes from the list and detaches the list view's callbacks.</para>
     ///
     /// <para>Virtualization is <see cref="CollectionVirtualizationMethod.FixedHeight"/> when
-    /// <c>fixedRowHeight</c> is set, for the reasons the presenter-based adapter gives: every
-    /// row of a grid has the same height by construction.</para>
+    /// <c>fixedRowHeight</c> is set: every row of a grid has the same height by construction,
+    /// so the dynamic path would be measuring rows it already knows the size of.</para>
     /// </remarks>
     /// <typeparam name="TItem">The cell ViewModel.</typeparam>
     /// <typeparam name="TItemView">The cell view.</typeparam>

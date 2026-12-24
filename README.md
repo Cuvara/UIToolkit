@@ -35,8 +35,8 @@ On top of that core it ships:
 | [THEMING.md](Documentation~/THEMING.md) | the `--cuvara-*` tokens, classes, theme service and override pattern |
 | [UXML-CODEGEN.md](Documentation~/UXML-CODEGEN.md) | `Require<T>`, typed UXML bindings, the drift check |
 | [MVVM.md](Documentation~/MVVM.md) | the screen pattern: ViewModels, bound views, commands, lists, binding rules, testing |
-| [MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md) | moving an MVP screen to MVVM (presenters are removed in 0.13) |
-| [HYBRID-DATA-BINDING.md](Documentation~/HYBRID-DATA-BINDING.md) | superseded by MVVM.md; what carried over |
+| [MIGRATION-0.13.md](Documentation~/MIGRATION-0.13.md) | upgrading to 0.13: the removed types and renames, and the fix for each compile error |
+| [MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md) | moving a screen written before 0.12 to MVVM, step by step |
 | [LIFECYCLE-PLAN.md](Documentation~/LIFECYCLE-PLAN.md) | screen lifecycle design |
 | [MOTION.md](Documentation~/MOTION.md) | the motion helpers: primitives, composition, control, end states, presets, cost |
 | [SLICED-ART.md](Documentation~/SLICED-ART.md) | the opt-in `.slice.json` 9-slice importer and the UI import checker |
@@ -69,7 +69,7 @@ Import them from **Window > Package Manager** > Cuvara UI Toolkit > **Samples**.
 This is the design constraint, not an accident of packaging.
 
 The package was extracted from a GameFoundation branch, where every one of its files
-referenced `com.gdk.core` — `IScreenView`, `IScreenManager`, `BaseScreenPresenter`,
+referenced `com.gdk.core` — `IScreenView`, `IScreenManager`,
 `SignalBus`, `IAssetsManager`, `ILoggerManager`. **All of those references were severed.**
 The dependency now runs one way: `com.gdk.core` references this package, through an adapter
 that lives on the GameFoundation side.
@@ -77,7 +77,7 @@ that lives on the GameFoundation side.
 | Lives here | Lives in the host |
 |---|---|
 | `IViewLayer`, `IViewSurface`, `IUIToolkitView` — the contracts | the screen-flow implementation that binds to them |
-| `BaseUIToolkitView`, `UIToolkitViewFactory`, `VisualElementViewLayer` | presenter bases, if the host has presenters |
+| `BaseUIToolkitView`, `UIToolkitViewFactory`, `VisualElementViewLayer` | the host's own screen base classes, if it has them |
 | `RootUIDocument` | which screens exist and when they open |
 | collection adapters, safe area, panel scale | the back-navigation *policy* — what Escape closes |
 | a back-navigation **event source** | |
@@ -136,7 +136,7 @@ Pin the package to a release tag:
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
   ],
   "dependencies": {
-    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.12.1"
+    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.13.0"
   },
   "testables": ["com.cuvara.uitoolkit"]
 }
@@ -240,14 +240,14 @@ public sealed class AddressablesVisualTreeAssetLoader : IVisualTreeAssetLoader
 
 | Path | Contents |
 |---|---|
-| `Runtime/Core/` | `IViewLayer`, `IViewSurface`, `IUIToolkitView`, `IBindableView`, `IVisualTreeAssetLoader`, `IPresenterInstantiator` |
+| `Runtime/Core/` | `IViewLayer`, `IViewSurface`, `IUIToolkitView`, `IBindableView`, `IVisualTreeAssetLoader` |
 | `Runtime/View/` | `BaseUIToolkitView`, `BaseBindableView<TViewModel>`, `ViewBindings`, `UIToolkitViewFactory`, `VisualElementViewLayer` |
 | `Runtime/ViewModel/` | `BindableViewModel`, `UICommand` / `AsyncUICommand`, `BindableList<T>` — see [MVVM.md](Documentation~/MVVM.md) |
 | `Runtime/Managers/` | `RootUIDocument` and the default three-layer `RootUIDocument.uxml` |
-| `Runtime/Flow/` | `ScreenNavigator`, `BaseScreenViewModel` / `BasePopupViewModel` (deprecated presenter bases until 0.13), options, transitions, `ConfirmDialog`, `ToastService` |
+| `Runtime/Flow/` | `ScreenNavigator`, `BaseScreenViewModel` / `BasePopupViewModel`, `IUIToolkitScreen`, options, transitions, `ConfirmDialog`, `ToastService` |
 | `Runtime/VContainer/` | `RegisterUIToolkit()` and screen-flow registration (`Cuvara.UIToolkit.VContainer`) |
 | `Runtime/TestSupport/` | fakes and assertions for testing screens (`Cuvara.UIToolkit.TestSupport`), including `FakeBindableView<T>` and `ViewBindingsAssertions` |
-| `Runtime/Collections/` | `BaseBindableItemView<TItem>` row views for `b.List`, `b.Grid` and `b.MultiTemplateList`; the adapters behind them; the presenter-based item APIs (`[Obsolete]`, removed in 0.13) |
+| `Runtime/Collections/` | `BaseBindableItemView<TItem>` row views for `b.List`, `b.Grid` and `b.MultiTemplateList`; the adapters behind them |
 | `Runtime/Utilities/` | `SafeAreaElement`, `SafeAreaCalculator`, `PanelScaleRatio`, `Require<T>` |
 | `Runtime/Input/` | back-navigation event source |
 | `Runtime/Theme/` | `CuvaraTheme.uss` (`--cuvara-*` theme contract), `ICuvaraThemeService` — see [THEMING.md](Documentation~/THEMING.md) |
@@ -314,8 +314,8 @@ await nav.PushAsync<ShopViewModel, string>(vendorId);
 **A binding source must notify** — `BindableViewModel.Set` raises only on real change; a
 non-notifying source is version-polled by the binding system on every UI update, which is the
 per-frame work this package forbids. Layers, lifecycle, rules, lists and testing:
-[Documentation~/MVVM.md](Documentation~/MVVM.md). The MVP presenter bases and the item presenter APIs are deprecated
-(0.12 and 0.12.1) and removed in 0.13: [Documentation~/MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md).
+[Documentation~/MVVM.md](Documentation~/MVVM.md). Upgrading from 0.12:
+[Documentation~/MIGRATION-0.13.md](Documentation~/MIGRATION-0.13.md).
 
 ## DOTS / ECS
 
@@ -395,7 +395,7 @@ reputation for being slow when the fault is the caller's.
 
 ### Entity-to-sink mapping is by value
 
-An `IComponentData` is unmanaged and cannot hold a `VisualElement`, a Presenter, or anything
+An `IComponentData` is unmanaged and cannot hold a `VisualElement`, a ViewModel, or anything
 else managed. Route by a value key — an entity index/version pair, or a stable game id — and
 keep the key-to-sink map on the managed side. Reaching for a managed component to dodge that
 is the wrong answer.

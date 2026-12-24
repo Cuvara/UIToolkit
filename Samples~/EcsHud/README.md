@@ -3,8 +3,8 @@
 A health bar driven from a DOTS/ECS component, through the package's presentation bridge,
 without ECS ever touching UI Toolkit — and the package's **reference ECS -> UI screen** in
 MVVM form: the screen ViewModel (`VitalsHudViewModel`, a `BindableViewModel`) *is* the
-bridge's sink — it implements `IViewModelSink<VitalsViewModel>` directly, with no presenter in
-between — and the View (`VitalsView`, a `BaseBindableView<VitalsHudViewModel>`) declares its
+bridge's sink — it implements `IViewModelSink<VitalsViewModel>` directly, so the bridge
+pushes straight into it — and the View (`VitalsView`, a `BaseBindableView<VitalsHudViewModel>`) declares its
 bindings once. The convention this implements is `Documentation~/MVVM.md`.
 
 Requires `com.unity.entities`. Without it, `Cuvara.UIToolkit.Ecs` is not compiled and this

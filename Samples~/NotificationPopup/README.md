@@ -18,7 +18,7 @@ await popup.Open();
 
 ## What to notice
 
-**It is MVVM, with no presenter.** `NotificationPopupViewModel` is plain C#: texts as
+**It is MVVM.** `NotificationPopupViewModel` is plain C#: texts as
 `[CreateProperty]` properties, the two actions as `UICommand`s. `NotificationPopupView`
 (`BaseBindableView<NotificationPopupViewModel>`) queries its elements in the constructor and
 declares its bindings in `OnBind`. There is no view interface and no C# event on the view.

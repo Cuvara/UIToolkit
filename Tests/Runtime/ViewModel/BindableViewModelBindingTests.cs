@@ -23,7 +23,7 @@ namespace Cuvara.UIToolkit.Tests
     /// <para>What it pins down: a property write through <c>Set</c> reaches the bound
     /// element on a later frame with no <c>Render</c> call anywhere — the exact mechanism
     /// the EcsHud sample's View relies on. See
-    /// <c>Documentation~/HYBRID-DATA-BINDING.md</c>.</para>
+    /// <c>Documentation~/MVVM.md</c>.</para>
     /// </remarks>
     public class BindableViewModelBindingTests
     {

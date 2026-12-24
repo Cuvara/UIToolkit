@@ -1,5 +1,3 @@
-#pragma warning disable CS0618 // legacy MVP presenter coverage, kept until the presenters are removed in 0.13
-
 namespace Cuvara.UIToolkit.Flow.Tests
 {
     using System.Collections;
@@ -169,7 +167,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
                 builder.RegisterUIToolkit();
                 builder.RegisterInstance<IVisualTreeAssetLoader>(new EmptyLoader());
                 builder.RegisterScreenFlow();
-                builder.RegisterScreen<RegisteredPresenter, TestScreenView>("SomeKey");
+                builder.RegisterScreen<RegisteredScreenViewModel, TestScreenView>("SomeKey");
             };
 
             this.scopeObject.SetActive(true);
@@ -178,15 +176,15 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
             var registry = scope.Container.Resolve<ScreenRegistry>();
 
-            Assert.That(registry.TryGet(typeof(RegisteredPresenter), out var registration), Is.True,
+            Assert.That(registry.TryGet(typeof(RegisteredScreenViewModel), out var registration), Is.True,
                 "RegisterScreen's build callback did not reach the registry");
             Assert.That(registration.AssetKey, Is.EqualTo("SomeKey"));
             Assert.That(registration.ViewType, Is.EqualTo(typeof(TestScreenView)));
         }
 
-        internal sealed class RegisteredPresenter : BaseUIToolkitScreenPresenter<ITestScreenView>
+        internal sealed class RegisteredScreenViewModel : BaseScreenViewModel
         {
-            protected override UniTask OnBindAsync(ScreenSubscriptions subscriptions, System.Threading.CancellationToken cancellationToken)
+            protected override UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, System.Threading.CancellationToken cancellationToken)
             {
                 return UniTask.CompletedTask;
             }

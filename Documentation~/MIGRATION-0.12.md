@@ -1,9 +1,14 @@
 # Migrating to 0.12: MVP → MVVM
 
-0.12 makes MVVM the package's screen pattern ([MVVM.md](MVVM.md)). The MVP presenter bases
-still compile in 0.12 — with an obsolete warning (CS0618) — and are **removed in 0.13**. Nothing
-in the navigator, the registry, `ScreenOptions`, transitions, Back handling, retention,
-`ScreenSubscriptions` or the ECS bridge changed, so a screen can move one at a time.
+> **0.13 removed the MVP types.** `BaseUIToolkitScreenPresenter`, `BaseUIToolkitPopupPresenter`,
+> the item presenter bases and their adapters no longer exist, so a project that still uses
+> them does not compile on 0.13. Move every screen on 0.12.x first, following this page, then
+> take [MIGRATION-0.13.md](MIGRATION-0.13.md). The mapping below is the guide for that move.
+
+0.12 made MVVM the package's screen pattern ([MVVM.md](MVVM.md)). The MVP presenter bases
+still compiled in 0.12 — with an obsolete warning (CS0618) — and were **removed in 0.13**.
+Nothing in the navigator, the registry, `ScreenOptions`, transitions, Back handling,
+retention, `ScreenSubscriptions` or the ECS bridge changed, so a screen can move one at a time.
 
 ## Type mapping
 
@@ -81,13 +86,13 @@ After (0.12): two classes — see the `ShopViewModel` / `ShopView` example in
 ## Not changed in 0.12
 
 - Nothing about item rows changed in 0.12.0: the item presenter APIs were still supported.
-  They are `[Obsolete]` (CS0618) since 0.12.1 and are removed in 0.13; see the next section.
+  They were `[Obsolete]` (CS0618) in 0.12.1 and were removed in 0.13; see the next section.
 - `BaseUIToolkitView` stays: `BaseBindableView` derives from it, and non-bound views
   (a static splash) may still use it directly.
 
 ## Item presenters (0.12.1)
 
-| 0.11 / 0.12.0 (item presenter) | 0.12.1 (item view) |
+| 0.11 / 0.12.0 (item presenter) | 0.12.1 and later (item view) |
 |---|---|
 | `BaseUIToolkitItemPresenter<TView, TModel>`, `IUIToolkitItemPresenter*` | `BaseBindableItemView<TItem>`; the row ViewModel is `TItem` |
 | `ActivatorPresenterInstantiator` | nothing: the `Func<TItemView>` factory builds the row view |
