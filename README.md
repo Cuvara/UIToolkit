@@ -8,13 +8,13 @@ It owns its contracts. A host binds it to whatever screen flow it already has.
 
 On top of that core it ships:
 
-- a screen flow (`ScreenNavigator`, presenters, transitions, `ConfirmDialog`, `ToastService`)
-  with VContainer registration;
+- an MVVM screen flow (`ScreenNavigator`, screen ViewModels, bound views, commands, transitions,
+  `ConfirmDialog`, `ToastService`) with VContainer registration ([MVVM.md](Documentation~/MVVM.md));
 - a theme contract: the built-in UI reads `--cuvara-*` USS variables a game can override
   ([THEMING.md](Documentation~/THEMING.md));
 - `Require<T>` typed queries and a UXML-to-C# binding codegen
   ([UXML-CODEGEN.md](Documentation~/UXML-CODEGEN.md));
-- hybrid runtime data binding and an optional DOTS/ECS presentation adapter;
+- an optional DOTS/ECS presentation adapter;
 - motion helpers for game-driven UI animation (`Cuvara.UIToolkit.Motion`: tweens, sequences,
   loops, presets, input blocking; no dependencies) ([MOTION.md](Documentation~/MOTION.md));
 - a prototype runner that plays generated screens from a versioned `flow.json` (navigation,
@@ -34,7 +34,9 @@ On top of that core it ships:
 |---|---|
 | [THEMING.md](Documentation~/THEMING.md) | the `--cuvara-*` tokens, classes, theme service and override pattern |
 | [UXML-CODEGEN.md](Documentation~/UXML-CODEGEN.md) | `Require<T>`, typed UXML bindings, the drift check |
-| [HYBRID-DATA-BINDING.md](Documentation~/HYBRID-DATA-BINDING.md) | runtime data binding behind the view interfaces |
+| [MVVM.md](Documentation~/MVVM.md) | the screen pattern: ViewModels, bound views, commands, lists, binding rules, testing |
+| [MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md) | moving an MVP screen to MVVM (presenters are removed in 0.13) |
+| [HYBRID-DATA-BINDING.md](Documentation~/HYBRID-DATA-BINDING.md) | superseded by MVVM.md; what carried over |
 | [LIFECYCLE-PLAN.md](Documentation~/LIFECYCLE-PLAN.md) | screen lifecycle design |
 | [MOTION.md](Documentation~/MOTION.md) | the motion helpers: primitives, composition, control, end states, presets, cost |
 | [SLICED-ART.md](Documentation~/SLICED-ART.md) | the opt-in `.slice.json` 9-slice importer and the UI import checker |
@@ -60,7 +62,7 @@ Import them from **Window > Package Manager** > Cuvara UI Toolkit > **Samples**.
 | Notification Popup | the smallest complete screen, with no host framework |
 | ECS HUD | a HUD driven from ECS through the adapter, and the reference hybrid data-binding screen (needs `com.unity.entities`) |
 | Loading Flow | a two-scene loading-to-main flow using every navigator feature |
-| Figma Import | a game adopting the Figma connector: an imported screen with View and Presenter, the theme fed by Figma tokens, light/dark switching; runs without the connector |
+| Figma Import | a game adopting the Figma connector: an imported screen with a bound View and its ViewModel, the theme fed by Figma tokens, light/dark switching; runs without the connector |
 
 ## It does not depend on GameFoundation
 
@@ -187,18 +189,20 @@ usual source of UI leaks.
 // open
 var scope = container.CreateScope(b =>
 {
-    b.Register<InventoryView>(Lifetime.Scoped).As<IInventoryView>();
-    b.RegisterEntryPoint<InventoryPresenter>();   // IStartable + IDisposable
+    b.Register<InventoryViewModel>(Lifetime.Scoped);
+    b.Register<InventoryView>(Lifetime.Scoped);
+    b.RegisterBuildCallback(c => c.Resolve<InventoryView>().Bind(c.Resolve<InventoryViewModel>()));
 });
 
 // close
 scope.Dispose();
 ```
 
-One `Dispose()` unsubscribes the presenter's handlers, releases screen-scoped services and
-tears down the view — together, structurally, rather than each being something a person has to
-remember. The presenter stays a plain C# class with no `UIDocument` and no `VisualElement`, so
-it is testable against mocked view and service interfaces with no scene involved.
+One `Dispose()` releases the ViewModel's subscriptions, screen-scoped services and the view —
+together, structurally, rather than each being something a person has to remember. The
+navigator does exactly this per screen (`RegisterScreen<TViewModel, TView>`). The ViewModel
+stays a plain C# class with no `UIDocument` and no `VisualElement`, so it is testable against
+mocked services with no view and no scene involved.
 
 ## Using it
 
@@ -236,14 +240,14 @@ public sealed class AddressablesVisualTreeAssetLoader : IVisualTreeAssetLoader
 
 | Path | Contents |
 |---|---|
-| `Runtime/Core/` | `IViewLayer`, `IViewSurface`, `IUIToolkitView`, `IVisualTreeAssetLoader`, `IPresenterInstantiator` |
-| `Runtime/View/` | `BaseUIToolkitView`, `UIToolkitViewFactory`, `VisualElementViewLayer` |
-| `Runtime/ViewModel/` | `BindableViewModel` — the notifying base for hybrid data-binding ViewModels |
+| `Runtime/Core/` | `IViewLayer`, `IViewSurface`, `IUIToolkitView`, `IBindableView`, `IVisualTreeAssetLoader`, `IPresenterInstantiator` |
+| `Runtime/View/` | `BaseUIToolkitView`, `BaseBindableView<TViewModel>`, `ViewBindings`, `UIToolkitViewFactory`, `VisualElementViewLayer` |
+| `Runtime/ViewModel/` | `BindableViewModel`, `UICommand` / `AsyncUICommand`, `BindableList<T>` — see [MVVM.md](Documentation~/MVVM.md) |
 | `Runtime/Managers/` | `RootUIDocument` and the default three-layer `RootUIDocument.uxml` |
-| `Runtime/Flow/` | `ScreenNavigator`, screen presenters and options, transitions, `ConfirmDialog`, `ToastService` |
+| `Runtime/Flow/` | `ScreenNavigator`, `BaseScreenViewModel` / `BasePopupViewModel` (deprecated presenter bases until 0.13), options, transitions, `ConfirmDialog`, `ToastService` |
 | `Runtime/VContainer/` | `RegisterUIToolkit()` and screen-flow registration (`Cuvara.UIToolkit.VContainer`) |
-| `Runtime/TestSupport/` | fakes and assertions for testing presenters (`Cuvara.UIToolkit.TestSupport`) |
-| `Runtime/Collections/` | list, grid and multi-template adapters + item view/presenter bases |
+| `Runtime/TestSupport/` | fakes and assertions for testing screens (`Cuvara.UIToolkit.TestSupport`) |
+| `Runtime/Collections/` | `BaseBindableItemView<TItem>` for bound lists; list, grid and multi-template adapters + item view/presenter bases |
 | `Runtime/Utilities/` | `SafeAreaElement`, `SafeAreaCalculator`, `PanelScaleRatio`, `Require<T>` |
 | `Runtime/Input/` | back-navigation event source |
 | `Runtime/Theme/` | `CuvaraTheme.uss` (`--cuvara-*` theme contract), `ICuvaraThemeService` — see [THEMING.md](Documentation~/THEMING.md) |
@@ -253,7 +257,7 @@ public sealed class AddressablesVisualTreeAssetLoader : IVisualTreeAssetLoader
 | `Editor/Codegen/` | UXML → typed view codegen (menu + auto-regen); `Core/` is Unity-free |
 | `Editor/SlicedArt/` | `SlicedArtImporter`: PNG + `.slice.json` as a 9-slice Sprite, off unless `ProjectSettings/CuvaraSlicedArtSettings.json` enables it — see [SLICED-ART.md](Documentation~/SLICED-ART.md) |
 | `Editor/ImportCheck/` | `UiImportChecker`: strict reimport of a UXML/USS/PNG tree (logs, references, sprite borders) with a JSON result |
-| `Editor/ScreenCreator/` | **Assets > Cuvara > Create Screen**: view, presenter, model and test skeleton, for a new UXML or an existing (imported) one |
+| `Editor/ScreenCreator/` | **Assets > Cuvara > Create Screen**: ViewModel, bound view, model and test skeleton, for a new UXML or an existing (imported) one |
 | `Editor/FigmaCore/` | Unity-free validator for `com.unity.ui.figma` import folders — see [FIGMA-VALIDATION.md](Documentation~/FIGMA-VALIDATION.md) |
 | `Editor/Figma/` | optional Figma connector integration (profiles, token bridge, mapping preset, diagnostics); compiles only with `com.unity.ui.figma` — see [FIGMA-INTEGRATION.md](Documentation~/FIGMA-INTEGRATION.md) |
 | `Tools~/UxmlCodegenCli/` | plain-`dotnet` CLI: drift check over the committed generated bindings, and `validate` for Figma import folders |
@@ -292,18 +296,26 @@ picks the base type and calls `AssignQueries` in the constructor. The full workf
 `ConfirmPopup` end to end, the naming/namespace conventions, the failure rules —
 is in [Documentation~/UXML-CODEGEN.md](Documentation~/UXML-CODEGEN.md).
 
-## Hybrid data binding
+## MVVM
 
-For data-heavy screens, Unity 6's runtime data binding is allowed — as a **View-internal
-implementation detail** behind the existing `IView` interfaces, never above them. The
-View assigns `Root.dataSource` and wires elements with C# `SetBinding` (`nameof` paths,
-`BindingMode.ToTarget`); the Presenter writes plain properties on a
-`BindableViewModel` (`Runtime/ViewModel/`) and never learns binding exists. Commands,
-clicks and navigation stay on `ScreenSubscriptions`; and **a binding source must
-notify** — a non-notifying source is version-polled by the binding system on every UI
-update, which is the per-frame work this package forbids. The full convention, the
-EcsHud walkthrough, the testing story and a per-screen decision table:
-[Documentation~/HYBRID-DATA-BINDING.md](Documentation~/HYBRID-DATA-BINDING.md).
+A screen is a **ViewModel** and a **View**. The ViewModel (`BaseScreenViewModel`, or
+`BasePopupViewModel` for a modal) is plain C#: notifying `[CreateProperty]` properties,
+`UICommand` / `AsyncUICommand` actions, `BindableList` collections, and navigation through
+`Nav`. The View (`BaseBindableView<TViewModel>`) queries its elements and declares bindings in
+`OnBind` with `ViewBindings` — `Text`, `Visible`, `Value` (TwoWay, input controls only),
+`Command`, `List`. There is no view interface and no view event; the navigator binds the view
+to its ViewModel and releases the bindings with the screen.
+
+```csharp
+builder.RegisterScreen<ShopViewModel, ShopView>(ShopView.AssetKey);
+await nav.PushAsync<ShopViewModel, string>(vendorId);
+```
+
+**A binding source must notify** — `BindableViewModel.Set` raises only on real change; a
+non-notifying source is version-polled by the binding system on every UI update, which is the
+per-frame work this package forbids. Layers, lifecycle, rules, lists and testing:
+[Documentation~/MVVM.md](Documentation~/MVVM.md). The MVP presenter bases are deprecated in
+0.12 and removed in 0.13: [Documentation~/MIGRATION-0.12.md](Documentation~/MIGRATION-0.12.md).
 
 ## DOTS / ECS
 
@@ -313,12 +325,12 @@ assembly is skipped and nothing else changes.
 **ECS does not touch UI Toolkit here, and the package will not let it.** The path is:
 
 ```
-ECS world  ->  adapter  ->  ViewModel  ->  Presenter  ->  View  ->  UI Toolkit
+ECS world  ->  adapter  ->  boundary struct  ->  ViewModel (sink)  ->  bound View  ->  UI Toolkit
 ```
 
 `Runtime/Ecs/` is the **adapter half only**. It reads an unmanaged component, converts it to
-a plain ViewModel, and pushes that to an `IViewModelSink<T>` the host implements — usually a
-Presenter. It holds no view reference, names no Presenter type, and the assembly does not
+a plain boundary struct, and pushes that to an `IViewModelSink<T>` the host implements — usually a
+screen ViewModel. It holds no view reference, names no screen type, and the assembly does not
 reference UIElements at all. There is a test asserting that last point, because it is the
 kind of boundary that erodes one convenient edit at a time.
 
@@ -336,14 +348,18 @@ public partial class VitalsBridge : EcsViewModelBridge<PlayerVitals, VitalsViewM
     protected override VitalsViewModel Convert(in PlayerVitals c) => new($"{c.Health}/{c.MaxHealth}");
 }
 
-// 4. Your Presenter is the sink. It knows an IView, never a VisualElement.
-public sealed class VitalsPresenter : IViewModelSink<VitalsViewModel>
+// 4. Your screen ViewModel is the sink. It writes notifying properties; the bound View follows.
+public sealed class VitalsHudViewModel : BindableViewModel, IViewModelSink<VitalsViewModel>
 {
-    public void Push(in VitalsViewModel vm) => this.view.Render(vm.Caption);
+    private string caption = string.Empty;
+
+    [CreateProperty] public string Caption { get => this.caption; private set => this.Set(ref this.caption, value); }
+
+    public void Push(in VitalsViewModel vm) => this.Caption = vm.Caption;   // identical push: no binding work
 }
 
 // 5. Bind for the screen's lifetime; dispose with its scope.
-var registration = EcsSinkRegistration.Bind(bridge, presenter);
+var registration = EcsSinkRegistration.Bind(bridge, viewModel);
 ```
 
 ### Two rules, constraining different things

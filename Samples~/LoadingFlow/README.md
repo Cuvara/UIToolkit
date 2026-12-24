@@ -15,12 +15,24 @@ Two-scene flow demonstrating the screen navigator across scene boundaries:
 
 ## What it shows
 
+Every screen is MVVM: a ViewModel (`BaseScreenViewModel` / `BasePopupViewModel`) plus a
+bindable view (`BaseBindableView<TViewModel>`). The ViewModel never touches its view; the
+view queries its elements in the constructor and declares its bindings once in `OnBind`.
+The navigator binds and unbinds the view automatically.
+
 - `ResourceAssetLoader` — `IVisualTreeAssetLoader` backed by `Resources.Load`
-- Per-scene `LifetimeScope` with independent navigator + screen registrations
-- `BaseUIToolkitScreenPresenter` — full-screen loading with async progress
-- `BaseUIToolkitPopupPresenter` — modal popups (Info, Confirm, Settings)
+- `RegisterScreen<TViewModel, TView>` / `RegisterPopup<TViewModel, TView>` and
+  `nav.PushAsync<TViewModel>()` / `PushAsync<TViewModel, TModel>(model)`
+- `BaseScreenViewModel` — lifecycle hooks (`OnActivate`/`OnDeactivate`/`OnSuspend`/`OnResume`),
+  `OnBackRequested`, navigation through `Nav` from `UICommand`s
+- `BasePopupViewModel[<TModel>]` — modal popups (Info, Confirm, Settings, Inventory); the
+  Confirm popup receives its `ConfirmModel` in `OnInitializeAsync(model, ...)`
+- `b.Text`, `b.Command` for labels and buttons; `b.Value` (TwoWay) for the settings sliders
+  and toggle, which are input controls
+- `BindableList<T>` + `b.List` + `BaseBindableItemView<T>` — the inventory `ListView`
 - `BackNavigationSource` wired to navigator (Escape / Android back closes popups)
 - `ScreenOptions.Modal | ScreenOptions.DimsBelow` — overlay that dims but does not suspend
+- `LoadingScreenDriver` — the loading scene is a plain MonoBehaviour, outside the navigator
 
 ## Screens
 

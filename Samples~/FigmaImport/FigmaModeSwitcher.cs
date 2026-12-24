@@ -20,8 +20,8 @@ namespace Cuvara.UIToolkit.Samples.FigmaImport
     /// class only remembers which of the two is active. The UXML on disk is never touched.</para>
     ///
     /// <para>A screen attaches itself for exactly its own lifetime:
-    /// <c>subs.Add(modes.Track(this.View.Root))</c> in <c>OnBindAsync</c>. Closing the screen
-    /// disposes the subscription, so a closed screen is never kept alive.</para>
+    /// <c>modes.Track(root)</c> from whoever holds the screen's root element. Dispose the
+    /// subscription when the screen closes, so a closed screen is never kept alive.</para>
     /// </remarks>
     public sealed class FigmaModeSwitcher
     {

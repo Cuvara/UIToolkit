@@ -3,10 +3,10 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
     using global::VContainer;
     using global::VContainer.Unity;
 
-    /// <summary>Registers the friends list: the in-sample fake source and the panel that shows it.</summary>
+    /// <summary>Registers the friends list: the in-sample fake source and the ViewModel that shows it.</summary>
     /// <remarks>
     /// <b>To use a real backend, change one line:</b> replace <c>RegisterEntryPoint&lt;FakeFriendsSource&gt;()</c>
-    /// with a registration of your own <see cref="IFriendsSource"/>. The panel does not change.
+    /// with a registration of your own <see cref="IFriendsSource"/>. The ViewModel does not change.
     /// </remarks>
     public static class FriendsFeature
     {
@@ -14,7 +14,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
         {
             // An entry point so VContainer ticks the fake; entry points register their interfaces, which includes IFriendsSource.
             builder.RegisterEntryPoint<FakeFriendsSource>();
-            builder.Register<FriendsPanel>(Lifetime.Singleton).As<ISocialPanel>();
+            builder.Register<FriendsPanelViewModel>(Lifetime.Scoped);
         }
     }
 }

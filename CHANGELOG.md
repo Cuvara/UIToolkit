@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
+### Added
+
+- **MVVM screen pattern** (`Documentation~/MVVM.md`). A screen is a ViewModel plus a bound View; no view interface, no view events.
+  - `BaseScreenViewModel`, `BaseScreenViewModel<TModel>`, `BasePopupViewModel[<TModel>]` (`Runtime/Flow/`): implement the navigator contract, so `RegisterScreen<TViewModel, TView>`, `PushAsync<TViewModel>()`, Back, modal options, retention and `EcsAutoSinkBinder` work unchanged. `OnInitializeAsync` (optional) replaces `OnBindAsync`; `Lifetime` is the screen's cancellation token; `AsyncCommand(...)` builds commands cancelled with the screen.
+  - `BaseBindableView<TViewModel>` and `ViewBindings` (`Runtime/View/`): bindings declared in `OnBind` - `Text`, `Visible`, `Enabled`, `OneWay` (with converter), `ClassToggle`, `Observe`, `Value` (TwoWay, `BaseField<T>` only), `Command`, `Clicked`, `On<TEvent>`, `List`, `Add(IDisposable)`. The screen flow binds the view before `OnInitializeAsync` and releases every binding with the screen's subscriptions; destroying the view unbinds it. `IBindableView` (`Runtime/Core/`) for hosts that show a view outside the navigator.
+  - `UICommand`, `UICommand<T>`, `AsyncUICommand`, `AsyncUICommand<T>` (`Runtime/ViewModel/`): `CanExecute` notifies only on change; an async command disables itself while running and swallows cancellation.
+  - `BindableList<T>`: an `IList` a `ListView` takes as-is, raising one change per mutation (`ReplaceAll` raises a single reset).
+  - `BaseBindableItemView<TItem>` (`Runtime/Collections/`): a list row built once per visible slot and re-pointed at row ViewModels as the list recycles.
+  - `BindableViewModel.Set(ref field, value, onChanged)` and `NotifyAlso(...)` for dependent properties.
+  - `RegisterScreen` / `RegisterPopup` fail at registration when a `BaseBindableView<TViewModel>` is paired with a screen that is not a `TViewModel`, naming both types.
+- `Documentation~/MIGRATION-0.12.md`: MVP to MVVM type mapping and steps.
+
+### Changed
+
+- **Screen Creator** (Assets > Cuvara > Create Screen) generates a ViewModel and a bound View (screen, popup) or a row ViewModel and a `BaseBindableItemView` (item), for a new or an existing UXML; the test skeleton is `<Name>ViewModelTests.cs`. No `IXxxView` interface and no presenter are generated.
+- Samples (`ScreenFlow`, `LoadingFlow`, `NotificationPopup`, `FigmaImport`, `EcsHud`, `SocialChat`, `SocialFriendsGuilds`) use MVVM.
+- `Documentation~/HYBRID-DATA-BINDING.md` is superseded by `MVVM.md`; TwoWay binding is now allowed for input values through `ViewBindings.Value`.
+
+### Deprecated
+
+- `BaseUIToolkitScreenPresenter<TView[, TModel]>` and `BaseUIToolkitPopupPresenter<TView[, TModel]>` are `[Obsolete]` (warning CS0618) and will be removed in 0.13. Use `BaseScreenViewModel` / `BasePopupViewModel` with `BaseBindableView<TViewModel>`; see `Documentation~/MIGRATION-0.12.md`. The presenter-based collection adapters are not deprecated yet.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

@@ -3,6 +3,12 @@
 Status: **plan only**. Nothing here is implemented. v1 written 2026-08-21; **v2 same day**,
 after the premise changed.
 
+> **0.12 note (MVVM).** This plan was written for MVP, so it says "presenter" throughout. Since
+> 0.12 the lifecycle it describes is driven on a screen **ViewModel** (`BaseScreenViewModel`):
+> `OnBindAsync` is `OnInitializeAsync`, the view is bound to the ViewModel before it, and the
+> presenter bases are deprecated (removed in 0.13). The lifecycle states, ordering, scopes and
+> teardown guarantees are unchanged. Current reference: [MVVM.md](MVVM.md).
+
 ---
 
 ## 0. Delta from v1 — read this first

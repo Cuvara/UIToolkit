@@ -1,6 +1,7 @@
 namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 {
     using System;
+    using System.Threading;
     using Cuvara.UIToolkit.Core;
     using Cuvara.UIToolkit.Flow;
     using Cuvara.UIToolkit.Managers;
@@ -19,10 +20,11 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
             builder.RegisterScreenFlow();
             builder.Register<SocialFriendsGuildsThemeSwitcher>(Lifetime.Singleton);
             builder.Register<SocialFriendsGuildsToasts>(Lifetime.Singleton).As<ISocialToasts>();
+            builder.Register<SocialFriendsGuildsConfirm>(Lifetime.Singleton).As<ISocialConfirm>();
             FriendsFeature.Register(builder);
             GuildFeature.Register(builder);
             MatchmakingFeature.Register(builder);
-            builder.RegisterScreen<SocialHubPresenter, SocialHubView>(SocialFriendsGuildsAssets.Screen);
+            builder.RegisterScreen<SocialHubViewModel, SocialHubView>(SocialFriendsGuildsAssets.Screen);
             builder.RegisterEntryPoint<SocialFriendsGuildsSampleEntry>();
         }
     }
@@ -45,8 +47,19 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
             // UIDocument builds its root in OnEnable, whose order relative to this scope is undefined.
             await UniTask.Yield();
             this.themes.SetDark(false);
-            await this.navigator.PushAsync<SocialHubPresenter>();
+            await this.navigator.PushAsync<SocialHubViewModel>();
         }
+    }
+
+    /// <summary>Backs <see cref="ISocialConfirm"/> with the package's confirm dialog in the overlay.</summary>
+    public sealed class SocialFriendsGuildsConfirm : ISocialConfirm
+    {
+        private readonly RootUIDocument document;
+
+        public SocialFriendsGuildsConfirm(RootUIDocument document) { this.document = document; }
+
+        public UniTask<bool> ConfirmAsync(string message, string accept, string cancel, CancellationToken cancellationToken) =>
+            ConfirmDialog.ShowAsync(this.document.RootUIOverlayElement, message, accept, cancel, cancellationToken);
     }
 
     /// <summary>One lazy toast stack in the overlay, created after UIDocument has its root.</summary>

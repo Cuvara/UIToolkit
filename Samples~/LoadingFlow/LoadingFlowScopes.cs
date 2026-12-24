@@ -22,17 +22,17 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
             builder.RegisterScreenFlow();
 
             // Full screens
-            builder.RegisterScreen<MainScreenPresenter, MainScreenView>("MainScreen");
-            builder.RegisterScreen<SecondScreenPresenter, SecondScreenView>("SecondScreen");
+            builder.RegisterScreen<MainScreenViewModel, MainScreenView>("MainScreen");
+            builder.RegisterScreen<SecondScreenViewModel, SecondScreenView>("SecondScreen");
 
             // Modal popups (overlay layer, dims below, tap-outside-to-close)
-            builder.RegisterPopup<InfoPopupPresenter, InfoPopupView>("InfoPopup",
+            builder.RegisterPopup<InfoPopupViewModel, InfoPopupView>("InfoPopup",
                 ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
-            builder.RegisterPopup<ConfirmPopupPresenter, ConfirmPopupView>("ConfirmPopup",
+            builder.RegisterPopup<ConfirmPopupViewModel, ConfirmPopupView>("ConfirmPopup",
                 ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
-            builder.RegisterPopup<SettingsPopupPresenter, SettingsPopupView>("SettingsPopup",
+            builder.RegisterPopup<SettingsPopupViewModel, SettingsPopupView>("SettingsPopup",
                 ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
-            builder.RegisterPopup<InventoryPopupPresenter, InventoryPopupView>("InventoryPopup",
+            builder.RegisterPopup<InventoryPopupViewModel, InventoryPopupView>("InventoryPopup",
                 ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
 
             builder.RegisterEntryPoint<MainBootstrap>();

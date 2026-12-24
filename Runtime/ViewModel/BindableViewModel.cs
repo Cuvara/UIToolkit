@@ -19,13 +19,12 @@ namespace Cuvara.UIToolkit.ViewModel
     /// forbids. Deriving from this class and routing every mutable property through
     /// <see cref="Set{T}"/> is what keeps a bound screen change-driven.</para>
     ///
-    /// <para><b>Where this sits in the hybrid convention.</b> Runtime data binding is a
-    /// View-internal implementation detail behind the same <c>IView</c> interfaces the MVP
-    /// flow already uses: a Presenter (or an ECS sink) writes plain C# properties on a
-    /// subclass of this, and the View — the only layer that knows UI Toolkit exists —
-    /// assigns <c>Root.dataSource</c> and wires elements with <c>SetBinding</c>. Commands,
-    /// clicks and navigation stay on <c>ScreenSubscriptions</c>; binding is for values that
-    /// change during a screen's life. See <c>Documentation~/HYBRID-DATA-BINDING.md</c>.</para>
+    /// <para><b>Where this sits in MVVM.</b> This is the base of every ViewModel in the
+    /// package's MVVM pattern: screen ViewModels (<c>BaseScreenViewModel</c>), row
+    /// ViewModels shown in a list, and commands (<c>UICommand</c>, whose <c>CanExecute</c>
+    /// is itself a notifying property). The View — the only layer that knows UI Toolkit
+    /// exists — assigns <c>Root.dataSource</c> and wires elements through
+    /// <c>ViewBindings</c>. See <c>Documentation~/MVVM.md</c>.</para>
     ///
     /// <para><b>A subclass stays plain C#.</b> Nothing here touches a
     /// <c>VisualElement</c>, a panel or a scene — the UIElements reference is the interface
@@ -70,6 +69,36 @@ namespace Cuvara.UIToolkit.ViewModel
             field = value;
             this.Notify(property);
             return true;
+        }
+
+        /// <summary>
+        /// <see cref="Set{T}(ref T, T, string)"/>, then runs <paramref name="onChanged"/> when the
+        /// value actually changed.
+        /// </summary>
+        /// <remarks>
+        /// For a property whose change has a consequence inside the ViewModel — a filter text
+        /// that rebuilds a list, a selection that re-evaluates a command. The callback runs after
+        /// the notification, so a binding already shows the new value when it runs.
+        /// </remarks>
+        protected bool Set<T>(ref T field, T value, Action onChanged, [CallerMemberName] string property = "")
+        {
+            if (!this.Set(ref field, value, property)) return false;
+
+            onChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>Raises <see cref="propertyChanged"/> for each named property.</summary>
+        /// <remarks>
+        /// For computed properties that depend on the one being set:
+        /// <c>if (this.Set(ref this.gold, value)) this.NotifyAlso(nameof(this.GoldCaption));</c>.
+        /// Always pass <c>nameof</c>.
+        /// </remarks>
+        protected void NotifyAlso(params string[] properties)
+        {
+            if (properties == null) return;
+
+            for (var i = 0; i < properties.Length; ++i) this.Notify(properties[i]);
         }
 
         /// <summary>
