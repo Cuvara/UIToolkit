@@ -150,6 +150,7 @@ namespace Cuvara.UIToolkit.Collections
 
                 if (current != null)
                 {
+                    current.View.UnbindItem();
                     current.View.Root.RemoveFromHierarchy();
                     this.Pool(current.Key).Push(current);
                 }
@@ -233,20 +234,26 @@ namespace Cuvara.UIToolkit.Collections
 
             this.items.Changed -= this.OnChanged;
 
-            // Same order as ViewBindings.List: the list view may destroy realized shells while its source is cleared.
-            this.listView.itemsSource = null;
-            this.listView.makeItem = null;
-            this.listView.bindItem = null;
-            this.listView.unbindItem = null;
-            this.listView.destroyItem = null;
-
             var views = this.allSlots.Select(slot => slot.View).ToList();
 
-            this.allSlots.Clear();
-            this.pools.Clear();
-            this.shellToSlot.Clear();
+            try
+            {
+                // Same order as ViewBindings.List: the list view may destroy realized shells while its source is cleared.
+                this.listView.itemsSource = null;
+                this.listView.makeItem = null;
+                this.listView.bindItem = null;
+                this.listView.unbindItem = null;
+                this.listView.destroyItem = null;
+            }
+            finally
+            {
+                // A destroyItem or unbindItem that throws must not leave the other row views alive.
+                this.allSlots.Clear();
+                this.pools.Clear();
+                this.shellToSlot.Clear();
 
-            ItemViewDisposal.DisposeAll(views, "One or more list rows threw while being released.");
+                ItemViewDisposal.DisposeAll(views, "One or more list rows threw while being released.");
+            }
         }
     }
 }

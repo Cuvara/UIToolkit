@@ -136,7 +136,7 @@ Pin the package to a release tag:
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
   ],
   "dependencies": {
-    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.10.0"
+    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.12.1"
   },
   "testables": ["com.cuvara.uitoolkit"]
 }

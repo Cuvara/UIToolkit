@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `Documentation~/MVVM.md` and `Documentation~/MIGRATION-0.12.md` cover grid and multi-template item views, the item presenter mapping and the new test support.
+- Row views are now disposed even when the list view throws while detaching, and a multi-template row view is unbound before it returns to its pool on a kind switch.
 
 ## [0.12.0] - 2026-12-24
 

@@ -403,6 +403,28 @@ namespace Cuvara.UIToolkit.Tests.Collections
         }
 
         [Test]
+        public void MultiTemplate_AKeySwitchUnbindsTheOldViewBeforePoolingIt()
+        {
+            var listView = new ListView();
+            var items = Kinds(2);
+            using var adapter = new UIToolkitMultiTemplateListAdapter<KindViewModel, KindView>(listView, items, item => item.Kind, this.KindFactories(), RowHeight);
+
+            var shell = listView.makeItem();
+
+            listView.bindItem(shell, 0);
+
+            var old = this.kinds[0];
+            Assert.That(old.Item, Is.SameAs(items[0]));
+
+            // No unbindItem in between: the list view may rebind a shell straight away.
+            listView.bindItem(shell, 1);
+
+            Assert.That(old.Item, Is.Null, "the old view is unbound when the shell switches kind");
+            Assert.That(old.Root.parent, Is.Null);
+            Assert.That(old.IsDisposed, Is.False);
+        }
+
+        [Test]
         public void MultiTemplate_RebindingTheSameKindKeepsTheView()
         {
             var listView = new ListView();

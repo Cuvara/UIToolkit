@@ -266,29 +266,36 @@ namespace Cuvara.UIToolkit.View
             this.releases.Add(() =>
             {
                 items.Changed -= OnChanged;
-                listView.itemsSource = null;
-                listView.makeItem = null;
-                listView.bindItem = null;
-                listView.unbindItem = null;
-                listView.destroyItem = null;
 
-                List<Exception> failures = null;
-
-                foreach (var itemView in made)
+                try
                 {
-                    try
-                    {
-                        itemView.Dispose();
-                    }
-                    catch (Exception exception)
-                    {
-                        (failures ??= new()).Add(exception);
-                    }
+                    listView.itemsSource = null;
+                    listView.makeItem = null;
+                    listView.bindItem = null;
+                    listView.unbindItem = null;
+                    listView.destroyItem = null;
                 }
+                finally
+                {
+                    // A destroyItem or unbindItem that throws must not leave the other row views alive.
+                    List<Exception> failures = null;
 
-                made.Clear();
+                    foreach (var itemView in made)
+                    {
+                        try
+                        {
+                            itemView.Dispose();
+                        }
+                        catch (Exception exception)
+                        {
+                            (failures ??= new()).Add(exception);
+                        }
+                    }
 
-                if (failures != null) throw new AggregateException("One or more list rows threw while being released.", failures);
+                    made.Clear();
+
+                    if (failures != null) throw new AggregateException("One or more list rows threw while being released.", failures);
+                }
             });
         }
 
@@ -313,6 +320,9 @@ namespace Cuvara.UIToolkit.View
             where TItem : class
             where TItemView : BaseBindableItemView<TItem>
         {
+            if (listView == null) throw new ArgumentNullException(nameof(listView));
+            if (items == null) throw new ArgumentNullException(nameof(items));
+            if (createItemView == null) throw new ArgumentNullException(nameof(createItemView));
             this.ThrowIfDisposed();
 
             var adapter = new UIToolkitGridAdapter<TItem, TItemView>(listView, items, cellsPerRow, createItemView, fixedRowHeight);
@@ -345,6 +355,10 @@ namespace Cuvara.UIToolkit.View
             where TItem : class
             where TItemView : BaseBindableItemView<TItem>
         {
+            if (listView == null) throw new ArgumentNullException(nameof(listView));
+            if (items == null) throw new ArgumentNullException(nameof(items));
+            if (templateOf == null) throw new ArgumentNullException(nameof(templateOf));
+            if (itemViewFactories == null) throw new ArgumentNullException(nameof(itemViewFactories));
             this.ThrowIfDisposed();
 
             var adapter = new UIToolkitMultiTemplateListAdapter<TItem, TItemView>(listView, items, templateOf, itemViewFactories, fixedItemHeight);

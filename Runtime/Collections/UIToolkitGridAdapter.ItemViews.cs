@@ -216,21 +216,27 @@ namespace Cuvara.UIToolkit.Collections
 
             this.items.Changed -= this.OnChanged;
 
-            // Same order as ViewBindings.List: the list view may destroy realized rows while its source is cleared.
-            this.listView.itemsSource = null;
-            this.listView.makeItem = null;
-            this.listView.bindItem = null;
-            this.listView.unbindItem = null;
-            this.listView.destroyItem = null;
+            try
+            {
+                // Same order as ViewBindings.List: the list view may destroy realized rows while its source is cleared.
+                this.listView.itemsSource = null;
+                this.listView.makeItem = null;
+                this.listView.bindItem = null;
+                this.listView.unbindItem = null;
+                this.listView.destroyItem = null;
+            }
+            finally
+            {
+                // A destroyItem or unbindItem that throws must not leave the other cell views alive.
+                var remaining = new List<TItemView>();
 
-            var remaining = new List<TItemView>();
+                foreach (var views in this.rowToViews.Values) remaining.AddRange(views);
 
-            foreach (var views in this.rowToViews.Values) remaining.AddRange(views);
+                this.rowToViews.Clear();
+                this.rowIndex.Clear();
 
-            this.rowToViews.Clear();
-            this.rowIndex.Clear();
-
-            ItemViewDisposal.DisposeAll(remaining, "One or more grid cells threw while being released.");
+                ItemViewDisposal.DisposeAll(remaining, "One or more grid cells threw while being released.");
+            }
         }
     }
 }

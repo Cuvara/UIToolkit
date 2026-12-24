@@ -89,7 +89,7 @@ After (0.12): two classes — see the `ShopViewModel` / `ShopView` example in
 
 | 0.11 / 0.12.0 (item presenter) | 0.12.1 (item view) |
 |---|---|
-| `BaseUIToolkitItemPresenter<TItem, TView>`, `IUIToolkitItemPresenter*` | `BaseBindableItemView<TItem>`; the row ViewModel is `TItem` |
+| `BaseUIToolkitItemPresenter<TView, TModel>`, `IUIToolkitItemPresenter*` | `BaseBindableItemView<TItem>`; the row ViewModel is `TItem` |
 | `ActivatorPresenterInstantiator` | nothing: the `Func<TItemView>` factory builds the row view |
 | `UIToolkitListAdapter` (presenter overloads) | `b.List(listView, items, () => new RowView(...))` |
 | `UIToolkitGridAdapter` (presenter overloads) | `b.Grid(listView, items, cellsPerRow, () => new CellView(...))` |
