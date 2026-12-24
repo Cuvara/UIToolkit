@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // the deprecated adapter references the deprecated item presenters
+
 namespace Cuvara.UIToolkit.Collections
 {
     using System;
@@ -34,6 +36,7 @@ namespace Cuvara.UIToolkit.Collections
     /// and with more force: every row in a grid is the same height by construction, so the
     /// dynamic path would be measuring rows it already knows the size of.</para>
     /// </remarks>
+    [System.Obsolete("The presenter-based grid adapter is deprecated and will be removed in 0.13. Use ViewBindings.Grid (UIToolkitGridAdapter<TItem, TItemView>) with a BaseBindableItemView<TItem> factory; see Documentation~/MIGRATION-0.12.md.")]
     public class UIToolkitGridAdapter<TModel, TView, TPresenter> : IDisposable
         where TView : IUIToolkitItemView
         where TPresenter : BaseUIToolkitItemPresenter<TView, TModel>, IDisposable

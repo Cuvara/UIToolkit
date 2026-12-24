@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // the deprecated item presenter family references itself
+
 namespace Cuvara.UIToolkit.Collections
 {
     using System;
@@ -14,6 +16,7 @@ namespace Cuvara.UIToolkit.Collections
     /// <c>where TView : MonoBehaviour</c>. A <see cref="VisualElement"/> is not one and
     /// never can be.
     /// </remarks>
+    [System.Obsolete("Item presenters are deprecated and will be removed in 0.13. Derive the row from BaseBindableItemView<TItem> and show it with ViewBindings.List, Grid or MultiTemplateList; see Documentation~/MIGRATION-0.12.md.")]
     public interface IUIToolkitItemPresenter
     {
         void SetView(IUIToolkitItemView viewInstance);
@@ -23,6 +26,7 @@ namespace Cuvara.UIToolkit.Collections
     }
 
     /// <summary>Typed half of <see cref="IUIToolkitItemPresenter"/>, matching the host framework's typed item-presenter contract.</summary>
+    [System.Obsolete("Item presenters are deprecated and will be removed in 0.13. Derive the row from BaseBindableItemView<TItem> and show it with ViewBindings.List, Grid or MultiTemplateList; see Documentation~/MIGRATION-0.12.md.")]
     public interface IUIToolkitItemPresenter<in TView, in TModel>
     {
         void SetView(TView viewInstance);
@@ -31,6 +35,7 @@ namespace Cuvara.UIToolkit.Collections
     }
 
     /// <summary>Base presenter for a row view.</summary>
+    [System.Obsolete("Item presenters are deprecated and will be removed in 0.13. Derive the row from BaseBindableItemView<TItem> and show it with ViewBindings.List, Grid or MultiTemplateList; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitItemPresenter<TView> : IUIToolkitItemPresenter where TView : IUIToolkitItemView
     {
         public TView View { get; private set; }
@@ -64,6 +69,7 @@ namespace Cuvara.UIToolkit.Collections
     }
 
     /// <summary>Base presenter for a row view bound to a model. Mirrors the host framework's typed item-presenter base.</summary>
+    [System.Obsolete("Item presenters are deprecated and will be removed in 0.13. Derive the row from BaseBindableItemView<TItem> and show it with ViewBindings.List, Grid or MultiTemplateList; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitItemPresenter<TView, TModel> : BaseUIToolkitItemPresenter<TView>, IUIToolkitItemPresenter<TView, TModel>, IDisposable
         where TView : IUIToolkitItemView
     {

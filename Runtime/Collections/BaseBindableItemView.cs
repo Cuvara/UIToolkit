@@ -19,8 +19,9 @@ namespace Cuvara.UIToolkit.Collections
     /// where <c>parent</c> is passed to the item view's constructor by the screen view's
     /// factory lambda.</para>
     ///
-    /// <para>Shown through <c>ViewBindings.List</c>, which owns construction, binding and
-    /// disposal.</para>
+    /// <para>Shown through <c>ViewBindings.List</c> (a <c>ListView</c>), <c>ViewBindings.Grid</c>
+    /// (cells in rows) or <c>ViewBindings.MultiTemplateList</c> (a different row view per kind
+    /// of item), which own construction, binding and disposal.</para>
     /// </remarks>
     /// <typeparam name="TItem">The row ViewModel type.</typeparam>
     public abstract class BaseBindableItemView<TItem> : IDisposable

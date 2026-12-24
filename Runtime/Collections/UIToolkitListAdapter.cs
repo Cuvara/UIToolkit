@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // the deprecated adapter references the deprecated item presenters
+
 namespace Cuvara.UIToolkit.Collections
 {
     using System;
@@ -41,6 +43,7 @@ namespace Cuvara.UIToolkit.Collections
     /// <typeparam name="TModel">The row model.</typeparam>
     /// <typeparam name="TView">The row view. Needs a public <c>(VisualElement)</c> constructor.</typeparam>
     /// <typeparam name="TPresenter">The row presenter, instantiated per element through the presenter instantiator.</typeparam>
+    [System.Obsolete("The presenter-based list adapter is deprecated and will be removed in 0.13. Use ViewBindings.List with a BaseBindableItemView<TItem> factory; see Documentation~/MIGRATION-0.12.md.")]
     public class UIToolkitListAdapter<TModel, TView, TPresenter> : IDisposable
         where TView : IUIToolkitItemView
         where TPresenter : BaseUIToolkitItemPresenter<TView, TModel>, IDisposable

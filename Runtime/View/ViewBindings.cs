@@ -21,7 +21,8 @@ namespace Cuvara.UIToolkit.View
     /// <see cref="Value{T}"/>, which accepts nothing but a <see cref="BaseField{TValueType}"/>.</item>
     /// <item><b>Actions are commands</b>: <see cref="Command(Button, IUICommand)"/>; other input
     /// events through <see cref="On{TEvent}"/>.</item>
-    /// <item><b>Lists are <see cref="BindableList{T}"/></b>: <see cref="List{TItem,TItemView}"/>.</item>
+    /// <item><b>Lists are <see cref="BindableList{T}"/></b>: <see cref="List{TItem,TItemView}"/>,
+    /// <see cref="Grid{TItem,TItemView}"/>, <see cref="MultiTemplateList{TItem,TItemView}"/>.</item>
     /// </list>
     ///
     /// <para>Every path is a property name of the element's resolved data source — the
@@ -265,30 +266,103 @@ namespace Cuvara.UIToolkit.View
             this.releases.Add(() =>
             {
                 items.Changed -= OnChanged;
-                listView.itemsSource = null;
-                listView.makeItem = null;
-                listView.bindItem = null;
-                listView.unbindItem = null;
-                listView.destroyItem = null;
 
-                List<Exception> failures = null;
-
-                foreach (var itemView in made)
+                try
                 {
-                    try
-                    {
-                        itemView.Dispose();
-                    }
-                    catch (Exception exception)
-                    {
-                        (failures ??= new()).Add(exception);
-                    }
+                    listView.itemsSource = null;
+                    listView.makeItem = null;
+                    listView.bindItem = null;
+                    listView.unbindItem = null;
+                    listView.destroyItem = null;
                 }
+                finally
+                {
+                    // A destroyItem or unbindItem that throws must not leave the other row views alive.
+                    List<Exception> failures = null;
 
-                made.Clear();
+                    foreach (var itemView in made)
+                    {
+                        try
+                        {
+                            itemView.Dispose();
+                        }
+                        catch (Exception exception)
+                        {
+                            (failures ??= new()).Add(exception);
+                        }
+                    }
 
-                if (failures != null) throw new AggregateException("One or more list rows threw while being released.", failures);
+                    made.Clear();
+
+                    if (failures != null) throw new AggregateException("One or more list rows threw while being released.", failures);
+                }
             });
+        }
+
+        /// <summary>
+        /// Shows <paramref name="items"/> as a grid of <paramref name="cellsPerRow"/> cells per
+        /// row in <paramref name="listView"/>, one <typeparamref name="TItemView"/> per visible
+        /// cell slot, rebound as the grid scrolls and refreshed whenever <paramref name="items"/> changes.
+        /// </summary>
+        /// <remarks>
+        /// The grid counterpart of <see cref="List{TItem,TItemView}"/> and subject to the same
+        /// rules: <paramref name="createItemView"/> runs once per cell slot, not once per item;
+        /// the list instance is captured here. Every cell view is disposed when this binding is
+        /// released. See <see cref="UIToolkitGridAdapter{TItem,TItemView}"/> for why the control
+        /// is a <see cref="ListView"/> of rows.
+        /// </remarks>
+        /// <param name="listView">The control to drive. Its callbacks are overwritten.</param>
+        /// <param name="items">The cells' ViewModels.</param>
+        /// <param name="cellsPerRow">Cells per row; at least 1.</param>
+        /// <param name="createItemView">Builds one cell view.</param>
+        /// <param name="fixedRowHeight">Row height in pixels; <c>0</c> leaves the control's own virtualization settings alone.</param>
+        public void Grid<TItem, TItemView>(ListView listView, BindableList<TItem> items, int cellsPerRow, Func<TItemView> createItemView, float fixedRowHeight = 0f)
+            where TItem : class
+            where TItemView : BaseBindableItemView<TItem>
+        {
+            if (listView == null) throw new ArgumentNullException(nameof(listView));
+            if (items == null) throw new ArgumentNullException(nameof(items));
+            if (createItemView == null) throw new ArgumentNullException(nameof(createItemView));
+            this.ThrowIfDisposed();
+
+            var adapter = new UIToolkitGridAdapter<TItem, TItemView>(listView, items, cellsPerRow, createItemView, fixedRowHeight);
+            this.releases.Add(adapter.Dispose);
+        }
+
+        /// <summary>
+        /// Shows <paramref name="items"/> in <paramref name="listView"/> with a different row
+        /// view per kind of item: <paramref name="templateOf"/> names the kind, and
+        /// <paramref name="itemViewFactories"/> builds the view for it.
+        /// </summary>
+        /// <remarks>
+        /// Every kind's view derives from <c>BaseBindableItemView&lt;TItem&gt;</c> for the shared
+        /// row ViewModel base type <typeparamref name="TItem"/>. Views are built once per slot
+        /// and pooled per kind; all of them, pooled ones included, are disposed when this binding
+        /// is released. See <see cref="UIToolkitMultiTemplateListAdapter{TItem,TItemView}"/> for
+        /// the pooling and the height policy.
+        /// </remarks>
+        /// <param name="listView">The control to drive. Its callbacks are overwritten.</param>
+        /// <param name="items">The rows' ViewModels.</param>
+        /// <param name="templateOf">The factory key a row wants.</param>
+        /// <param name="itemViewFactories">View factory per key; at least one.</param>
+        /// <param name="fixedItemHeight">Non-zero switches to the fixed-height fast path; only correct when every kind is that tall.</param>
+        public void MultiTemplateList<TItem, TItemView>(
+            ListView listView,
+            BindableList<TItem> items,
+            Func<TItem, string> templateOf,
+            IReadOnlyDictionary<string, Func<TItemView>> itemViewFactories,
+            float fixedItemHeight = 0f)
+            where TItem : class
+            where TItemView : BaseBindableItemView<TItem>
+        {
+            if (listView == null) throw new ArgumentNullException(nameof(listView));
+            if (items == null) throw new ArgumentNullException(nameof(items));
+            if (templateOf == null) throw new ArgumentNullException(nameof(templateOf));
+            if (itemViewFactories == null) throw new ArgumentNullException(nameof(itemViewFactories));
+            this.ThrowIfDisposed();
+
+            var adapter = new UIToolkitMultiTemplateListAdapter<TItem, TItemView>(listView, items, templateOf, itemViewFactories, fixedItemHeight);
+            this.releases.Add(adapter.Dispose);
         }
 
         // ---- Lifetime ----
