@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // the deprecated adapter references the deprecated item presenters
+
 namespace Cuvara.UIToolkit.Collections
 {
     using System;
@@ -82,6 +84,7 @@ namespace Cuvara.UIToolkit.Collections
     /// genuinely share a height can pass <c>fixedItemHeight</c> and get the fast path
     /// back.</para>
     /// </remarks>
+    [System.Obsolete("The presenter-based multi-template adapter is deprecated and will be removed in 0.13. Use ViewBindings.MultiTemplateList (UIToolkitMultiTemplateListAdapter<TItem, TItemView>) with BaseBindableItemView<TItem> factories; see Documentation~/MIGRATION-0.12.md.")]
     public class UIToolkitMultiTemplateListAdapter<TModel, TView, TPresenter> : IDisposable
         where TModel : MultiTemplateModel
         where TView : IUIToolkitItemView
