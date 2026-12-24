@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // covers the deprecated item presenter adapters until they are removed in 0.13
+
 namespace Cuvara.UIToolkit.Tests.Collections
 {
     using System;

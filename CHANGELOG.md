@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-24
+
+### Added
+
+- **Item views for grids and multi-template lists.** `UIToolkitGridAdapter<TItem, TItemView>` and `UIToolkitMultiTemplateListAdapter<TItem, TItemView>` (`Runtime/Collections/`) take `Func<TItemView>` factories of `BaseBindableItemView<TItem>` row views, the shape `ViewBindings.List` uses: a row view is built once per slot, `BindItem` / `UnbindItem` run as the control recycles, and every row view (pooled ones included) is disposed when the adapter is released.
+- `ViewBindings.Grid` and `ViewBindings.MultiTemplateList` (`Runtime/View/`): bind those adapters from a view's `OnBind`; the binding releases them with the screen.
+- `FakeBindableView<TViewModel>` (`Runtime/TestSupport/`): an `IBindableView` that records `BindTo` / `Unbind` calls and the bound ViewModel, usable in a `ScreenNavigator` test without UXML.
+- `ViewBindingsAssertions.AssertReleased(ViewBindings)` (`Runtime/TestSupport/`): throws unless the bindings are disposed and `LiveCount == 0`.
+
+### Deprecated
+
+- The presenter-based item APIs are `[Obsolete]` (warning CS0618) and will be removed in 0.13: `BaseUIToolkitItemPresenter*`, `IUIToolkitItemPresenter*`, `ActivatorPresenterInstantiator`, and the presenter-based `UIToolkitListAdapter`, `UIToolkitGridAdapter` and `UIToolkitMultiTemplateListAdapter`. Use `BaseBindableItemView<TItem>` with `ViewBindings.List`, `Grid` or `MultiTemplateList`; see `Documentation~/MIGRATION-0.12.md`. Package code that still uses them carries a local `#pragma warning disable CS0618`.
+
+### Changed
+
+- `Documentation~/MVVM.md` and `Documentation~/MIGRATION-0.12.md` cover grid and multi-template item views, the item presenter mapping and the new test support.
+- Row views are now disposed even when the list view throws while detaching, and a multi-template row view is unbound before it returns to its pool on a kind switch.
+
 ## [0.12.0] - 2026-12-24
 
 ### Added

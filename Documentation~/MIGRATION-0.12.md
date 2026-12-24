@@ -80,8 +80,23 @@ After (0.12): two classes — see the `ShopViewModel` / `ShopView` example in
 
 ## Not changed in 0.12
 
-- `UIToolkitListAdapter`, `UIToolkitGridAdapter`, `UIToolkitMultiTemplateListAdapter` and
-  `BaseUIToolkitItemPresenter` are still supported (not obsolete). Prefer `b.List` for a plain
-  `ListView`.
+- Nothing about item rows changed in 0.12.0: the item presenter APIs were still supported.
+  They are `[Obsolete]` (CS0618) since 0.12.1 and are removed in 0.13; see the next section.
 - `BaseUIToolkitView` stays: `BaseBindableView` derives from it, and non-bound views
   (a static splash) may still use it directly.
+
+## Item presenters (0.12.1)
+
+| 0.11 / 0.12.0 (item presenter) | 0.12.1 (item view) |
+|---|---|
+| `BaseUIToolkitItemPresenter<TView, TModel>`, `IUIToolkitItemPresenter*` | `BaseBindableItemView<TItem>`; the row ViewModel is `TItem` |
+| `ActivatorPresenterInstantiator` | nothing: the `Func<TItemView>` factory builds the row view |
+| `UIToolkitListAdapter` (presenter overloads) | `b.List(listView, items, () => new RowView(...))` |
+| `UIToolkitGridAdapter` (presenter overloads) | `b.Grid(listView, items, cellsPerRow, () => new CellView(...))` |
+| `UIToolkitMultiTemplateListAdapter` (presenter overloads) | `b.MultiTemplateList(listView, items, templateOf, factories)` |
+
+Steps: derive the row from `BaseBindableItemView<TItem>` (bind in `OnBind`, read the row
+ViewModel from `Item`), pass a factory instead of a presenter type, and bind from the screen
+view's `OnBind` so the adapter is released with the screen. A released binding disposes every
+row view. Tests: `FakeBindableView<T>` and `ViewBindingsAssertions.AssertReleased` in
+`Cuvara.UIToolkit.TestSupport`.
