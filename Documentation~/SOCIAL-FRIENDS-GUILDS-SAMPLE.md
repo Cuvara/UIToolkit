@@ -243,3 +243,127 @@ a newer one overtook, and matchmaking handles a cancel that races a match.
 
 Delete the fake sources and the sample-only controls when you no longer need them. Keep `GuildPermissions` as the UI
 hint and keep the server as the authority.
+
+## Sample tests
+
+`Samples~/SocialFriendsGuilds/Tests/` holds the sample's PlayMode tests. They import with the sample, so they need
+no change in the importing project.
+
+| | |
+|---|---|
+| Assembly | `Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests` (asmdef in `Samples~/SocialFriendsGuilds/Tests/`, `UNITY_INCLUDE_TESTS`, references the sample assembly) |
+| Mode | PlayMode |
+| Cases | 26: 2 for the hub, 9 for friends, 7 for the guild and 8 for matchmaking (listed below) |
+| Fake backends | Three fake social services shaped like the client social API of Netcode (`IFriendsService`, `IGuildService`, `IMatchmakingService`), each behind an adapter that implements the sample's own source interface. The tests do not reference Netcode or `com.gdk`: the shape is copied, the types are not. |
+
+### Boot host
+
+`SocialHubTestHost` boots the real sample: it creates a GameObject with `SocialFriendsGuildsSampleBootstrap`, so the
+real scope, the hub (`SocialHubViewModel` and `SocialHubView`), the three panel ViewModels (`FriendsPanelViewModel`,
+`GuildPanelViewModel`, `MatchmakingViewModel`), their views (`FriendsPanelView`, `GuildPanelView`,
+`MatchmakingView`) and the UXML run. The tests drive the views through their elements and read the result in the
+elements, in the fake service and in a recording `ISocialToasts`. Each test passes installers to the host. The host hands them to
+`LifetimeScope.Enqueue`, so they register after the scope's own `Configure` and the last registration of a type
+wins. A test overrides the source it drives and `ISocialToasts` (a recording stub) this way. No sample file changes.
+
+| Source | Override |
+|---|---|
+| `IFriendsSource` | `FakeFriendsServiceSource` over `FakeFriendsService` |
+| `IGuildSource` with `IGuildSampleControls` | `FakeGuildServiceSource` over `FakeGuildService` |
+| `IMatchmakingSource` with `IMatchmakingSampleControls` | `FakeMatchmakingServiceSource` over `FakeMatchmakingService` |
+
+The host waits until the hub has bound (tab buttons exist, one is active and the dock has its host), finds elements
+by name, and presses a button with a `NavigationSubmitEvent`, which needs no layout. `Dispose` destroys the
+GameObject. Each fixture tears the host down in `[UnityTearDown]`.
+
+The views bind to their ViewModels with UI Toolkit runtime data binding, and the panel applies bindings in its update
+loop, not inside the call that changed the ViewModel. The host therefore has a `Settle` step (three frames).
+`WaitUntilReady` settles once at the end, and `TypeInto` (set a text field, then settle) and `Press` (click, then
+settle) settle after the input. A text field edit reaches the ViewModel only after a settle, and a bound text, a
+bound `enabledSelf` (`IsIdle`, `ControlsEnabled`) or a cleared field shows only after one too. Class toggles
+(`ClassToggle`), the rebuilt friend and member rows and a command button's `enabledSelf` (`b.Command`) follow the
+ViewModel at once.
+
+### The fakes
+
+- **Friends**: `FakeFriendsService` seeds edges (invite sent, invite received, friend, blocked), raises an incoming
+  invite or a removal as the server does, flips presence, and fails the next mutating call with an error code. Like
+  the real service, adding a user who already invited you makes the two invites a friendship, and a call raises no
+  event for its own change. The adapter maps a failure to `FriendsResult.Fail`, and raises `Changed` after a
+  successful call and for the service's friend-changed and presence events.
+- **Guild**: `FakeGuildService` seeds a guild with the local role and other members, and fails the next call. The
+  refused code is `Refused`. The adapter maps `Refused` to `GuildErrors.PermissionDenied`, `NotFound` to
+  `GuildErrors.NotAMember` and `InvalidArgument` to `GuildErrors.UserIdRequired`; any other code keeps the
+  exception message. The adapter implements `IGuildSampleControls` for the **Play as** row.
+- **Matchmaking**: `FakeMatchmakingService` queues and cancels a ticket and raises match found, ticket timeout and
+  server cancel by test code. The adapter keeps its own `MatchmakingState` and maps the service onto the sample's
+  statuses. It implements `IMatchmakingSampleControls` as a no-op.
+
+All three fakes complete inline, so a click has its result in the ViewModel when it returns. What the screen shows of
+that result through a data binding needs a settle; see the boot host above.
+
+### Cases
+
+**Hub** (`SocialHubScreenTests`, runs on the sample's own fakes):
+
+- `Hub_opens_with_tabs_in_order_first_active_and_dock_attached`
+- `Clicking_second_tab_hides_first_host_and_marks_second_active`
+
+**Friends** (`FriendsPanelTests`):
+
+- `Add_by_user_id_lists_the_user_as_a_sent_invite`
+- `Accepting_an_incoming_invite_turns_the_row_into_a_friend`
+- `Removing_a_friend_removes_the_row`
+- `Presence_change_from_the_service_updates_the_online_state_of_the_row`
+- `Refused_add_shows_the_error_and_leaves_the_list_unchanged`
+- `Add_of_an_unknown_user_shows_the_not_found_message`
+- `Add_with_an_empty_field_toasts_without_calling_the_service`
+- `Both_sides_inviting_each_other_makes_a_friend`
+- `Remote_removal_drops_the_row_without_a_click`
+
+**Guild** (`GuildPanelTests`, actions are compared with `GuildPermissions`, not restated):
+
+- `Member_list_shows_every_member_with_its_role`
+- `Leader_actions_follow_the_permission_matrix`
+- `Leader_kick_removes_the_member_from_the_list`
+- `Leader_promote_turns_a_member_into_an_officer`
+- `Member_has_no_gated_actions_and_no_invite_row`
+- `Officer_cannot_act_on_the_leader_or_another_officer`
+- `Refused_kick_shows_the_error_and_keeps_the_list`
+
+**Matchmaking** (`MatchmakingWidgetTests`):
+
+- `Widget_starts_idle_with_queue_enabled_and_cancel_hidden`
+- `Start_queues_a_ticket_for_the_default_mode_and_shows_searching`
+- `Start_sends_the_mode_picked_in_the_dropdown`
+- `Cancel_returns_to_idle_and_the_service_sees_the_cancel`
+- `Match_found_shows_the_found_state_and_ok_returns_to_idle`
+- `Server_cancel_returns_to_a_queueable_state_and_shows_its_reason`
+- `Ticket_timeout_returns_to_a_queueable_state_with_a_timed_out_message`
+- `Refused_queue_shows_the_error_and_stays_idle`
+
+### Limits of the adapters
+
+- The guild action buttons (`btn-kick`, `btn-promote`, `btn-demote`) are created in code, so the tests find them
+  with `Query<Button>(name)` inside a member row.
+- The sample's `Idle` status carries no text, and `TimedOut` carries no reason. A server cancel therefore maps to the
+  `Error` status: the status line shows the reason and the toast reads `Cannot queue: Match cancelled by the
+  server: ...`. A ticket timeout shows no reason; the service's reason (for example `expired`) is not displayed.
+- A real matchmaking service has no search clock, so the adapter is not ticked, the elapsed time stays 0 and
+  `TimeoutSeconds` is only a display value.
+- The adapters read task results directly because the fakes complete inline. A real adapter awaits the service.
+
+### Run them
+
+In a project that imported the sample (Package Manager, **Social Friends and Guilds**, Import), open
+**Window > General > Test Runner > PlayMode** and run `Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests`. The project
+needs `com.unity.test-framework`. In batch mode:
+
+```bash
+Unity -batchmode -projectPath <project> -runTests -testPlatform PlayMode \
+      -assemblyNames Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests -testResults results.xml
+```
+
+**CI** runs them in the `Compile and test samples` job with no CI change. The job discovers every `*.asmdef` under
+`<declared sample>/Tests/` and fails if the assembly is missing from the results or executes zero tests. See
+[CI.md](CI.md#sample-tests-in-the-samples-job).

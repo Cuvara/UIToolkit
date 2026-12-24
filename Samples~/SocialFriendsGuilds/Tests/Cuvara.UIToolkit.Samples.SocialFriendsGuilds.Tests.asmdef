@@ -1,0 +1,25 @@
+{
+  "name": "Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests",
+  "rootNamespace": "Cuvara.UIToolkit.Samples.SocialFriendsGuilds.Tests",
+  "references": [
+    "Cuvara.UIToolkit",
+    "Cuvara.UIToolkit.VContainer",
+    "Cuvara.UIToolkit.Samples.SocialFriendsGuilds",
+    "UniTask",
+    "VContainer",
+    "UnityEngine.TestRunner"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

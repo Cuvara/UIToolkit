@@ -92,3 +92,37 @@ immediately, deliver the outcome through your own callback, and adapt the ViewMo
 
 The 200 limit is `ChatLimits.MaxMessageLength`, counted in UTF-16 code units (`string.Length`). Keep it equal to the
 limit your backend enforces; the screen refuses longer text before calling the source.
+
+## Tests
+
+The sample ships PlayMode tests in `Tests/`, in their own assembly, `Cuvara.UIToolkit.Samples.SocialChat.Tests`.
+They import with the sample and need no extra setup.
+
+They boot the real screen through `SocialChatSampleBootstrap` and replace `FakeChatSource` with an adapter
+(`FakeSocialChatSource`) over a fake social chat service (`FakeSocialChatService`). The service copies the shape of
+a chat client API (channel ids, a `MessageReceived` event, an async send that throws an error with a code); it
+references no other package. They drive the real `SocialChatViewModel` through its `SocialChatView`: a click on a
+tab element, a submit on the Send button, a value typed into the input and peer fields, and a read of the message
+list's `ChatLineViewModel` rows. ViewModel commands, the list and USS class toggles apply at once; label text,
+field values and the input's enabled state are `DataBinding`s that the panel applies in its update loop, so the
+tests are `[UnityTest]`s that yield a few frames before they read those. The tests cover:
+
+- each of the Zone, Party, Guild and Whisper tabs shows the messages of its own channel only, and a message on a
+  hidden tab raises that tab's badge;
+- a send reaches the active channel, and a banned word is masked and reported;
+- a send failure shows feedback, appends nothing and keeps the typed text;
+- the rate limit blocks the send, shows the wait, then lets it through;
+- the 200-unit counter follows the typed length, accepts exactly 200 and blocks 201;
+- `SlidingWindowRateLimiter` and `ChatWordFilter` on their own.
+
+To run them after importing the sample, open **Window > General > Test Runner**, choose **PlayMode** and run the
+`Cuvara.UIToolkit.Samples.SocialChat.Tests` assembly. In batch mode:
+
+```bash
+Unity -batchmode -projectPath <project> -runTests -testPlatform PlayMode \
+      -assemblyNames Cuvara.UIToolkit.Samples.SocialChat.Tests -testResults results.xml
+```
+
+The sample's `IChatSource` has no status for a transport failure, so the fake adapter maps an error such as a
+mute or a refusal to `ChatSendStatus.Empty`, and a missing whisper peer to `NoRecipient`. The screen then shows its
+generic text. A game that needs a precise message adds a status to `ChatSendStatus` and a case to `Submit`.
