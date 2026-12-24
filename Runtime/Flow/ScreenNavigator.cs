@@ -191,7 +191,7 @@ namespace Cuvara.UIToolkit.Flow
             {
                 throw new InvalidOperationException(
                     $"{presenter.GetType().Name} was pushed with a model of type {typeof(TModel).Name}, but does not accept one. "
-                    + "Derive from BaseUIToolkitScreenPresenter<TView, TModel> to take a model.");
+                    + "Derive from BaseScreenViewModel<TModel> to take a model.");
             }
 
             receiver.ReceiveModel(model);
@@ -219,16 +219,28 @@ namespace Cuvara.UIToolkit.Flow
                 if (this.retained.Remove(typeof(TPresenter), out var retainedEntry))
                 {
                     entry = retainedEntry;
-                    applyModel?.Invoke(entry.Presenter);
 
-                    // Old subscriptions are disposed; a fresh set is created so
-                    // OnBindAsync cannot double-register.
-                    entry.Subscriptions?.Dispose();
-                    entry.Subscriptions = new();
-                    entry.Cancellation  = new CancellationTokenSource();
+                    // Out of the retained set and not yet on the stack: a throw here would
+                    // orphan the scope and the view where nothing can find them. Same rule as
+                    // BuildAsync — a half-reopened screen is disposed, and the exception goes on.
+                    try
+                    {
+                        applyModel?.Invoke(entry.Presenter);
 
-                    SetState(entry.Presenter, ScreenLifecycleState.Binding);
-                    await Bind(entry.Presenter, entry.Subscriptions, entry.Cancellation.Token);
+                        // Old subscriptions are disposed; a fresh set is created so
+                        // OnBindAsync cannot double-register.
+                        entry.Subscriptions?.Dispose();
+                        entry.Subscriptions = new();
+                        entry.Cancellation  = new CancellationTokenSource();
+
+                        SetState(entry.Presenter, ScreenLifecycleState.Binding);
+                        await Bind(entry.Presenter, entry.Subscriptions, entry.Cancellation.Token);
+                    }
+                    catch
+                    {
+                        this.DisposeEntry(entry);
+                        throw;
+                    }
                 }
                 else
                 {

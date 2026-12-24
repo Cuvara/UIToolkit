@@ -99,8 +99,8 @@ namespace Cuvara.UIToolkit.Editor
             }
 
             files.Add(new ScreenCreatorFile(
-                name + "PresenterTests.cs",
-                ScreenCreatorTemplates.Substitute(ScreenCreatorTemplates.SelectTestTemplate(), ns, name)));
+                name + "ViewModelTests.cs",
+                ScreenCreatorTemplates.Substitute(ScreenCreatorTemplates.SelectTestTemplate(request.Type), ns, name)));
 
             return files;
         }

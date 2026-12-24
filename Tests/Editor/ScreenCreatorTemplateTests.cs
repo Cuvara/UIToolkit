@@ -52,13 +52,14 @@ namespace Cuvara.UIToolkit.Editor.Tests
         #region Correct API usage
 
         [Test]
-        public void ScreenAndPopup_Use_OnBindAsync_Not_BindData()
+        public void ScreenAndPopup_Use_OnInitializeAsync_Not_BindData()
         {
             foreach (var type in new[] { ScreenType.Screen, ScreenType.Popup })
             foreach (var hasModel in new[] { true, false })
             {
                 var rendered = Render(type, hasModel);
-                Assert.That(rendered, Does.Contain("OnBindAsync"), $"{type}/hasModel={hasModel}");
+                Assert.That(rendered, Does.Contain("OnInitializeAsync"), $"{type}/hasModel={hasModel}");
+                Assert.That(rendered, Does.Not.Contain("OnBindAsync"), $"{type}/hasModel={hasModel}");
                 Assert.That(rendered, Does.Not.Contain("BindData"), $"{type}/hasModel={hasModel}");
             }
         }
@@ -98,7 +99,8 @@ namespace Cuvara.UIToolkit.Editor.Tests
             {
                 var rendered = Render(ScreenType.Popup, hasModel);
                 Assert.That(rendered, Does.Contain("btn-close"));
-                Assert.That(rendered, Does.Contain("subs.Clicked(this.View.Close, this.Close)"));
+                Assert.That(rendered, Does.Contain("b.Command(this.close, vm.CloseCommand)"));
+                Assert.That(rendered, Does.Contain("new UICommand(this.Close)"));
             }
         }
 
@@ -107,23 +109,26 @@ namespace Cuvara.UIToolkit.Editor.Tests
         #region Correct base classes
 
         [Test]
-        public void Screen_Derives_From_BaseUIToolkitScreenPresenter()
+        public void Screen_Is_A_ViewModel_And_A_BoundView()
         {
-            Assert.That(Render(ScreenType.Screen, true), Does.Contain(": BaseUIToolkitScreenPresenter<IShopView, ShopModel>"));
-            Assert.That(Render(ScreenType.Screen, false), Does.Contain(": BaseUIToolkitScreenPresenter<IShopView>"));
+            Assert.That(Render(ScreenType.Screen, true), Does.Contain("ShopViewModel : BaseScreenViewModel<ShopModel>"));
+            Assert.That(Render(ScreenType.Screen, false), Does.Contain("ShopViewModel : BaseScreenViewModel\n").Or.Contain("ShopViewModel : BaseScreenViewModel\r\n"));
+            Assert.That(Render(ScreenType.Screen, false), Does.Contain("ShopView : BaseBindableView<ShopViewModel>"));
         }
 
         [Test]
-        public void Popup_Derives_From_BaseUIToolkitPopupPresenter()
+        public void Popup_Is_A_PopupViewModel_And_A_BoundView()
         {
-            Assert.That(Render(ScreenType.Popup, true), Does.Contain(": BaseUIToolkitPopupPresenter<IShopView, ShopModel>"));
-            Assert.That(Render(ScreenType.Popup, false), Does.Contain(": BaseUIToolkitPopupPresenter<IShopView>"));
+            Assert.That(Render(ScreenType.Popup, true), Does.Contain("ShopViewModel : BasePopupViewModel<ShopModel>"));
+            Assert.That(Render(ScreenType.Popup, false), Does.Contain("ShopViewModel : BasePopupViewModel\n").Or.Contain("ShopViewModel : BasePopupViewModel\r\n"));
+            Assert.That(Render(ScreenType.Popup, false), Does.Contain("ShopView : BaseBindableView<ShopViewModel>"));
         }
 
         [Test]
-        public void Item_Derives_From_BaseUIToolkitItemPresenter()
+        public void Item_Is_A_RowViewModel_And_A_BindableItemView()
         {
-            Assert.That(Render(ScreenType.Item, true), Does.Contain(": BaseUIToolkitItemPresenter<ShopView, ShopModel>"));
+            Assert.That(Render(ScreenType.Item, true), Does.Contain("ShopItemViewModel : BindableViewModel"));
+            Assert.That(Render(ScreenType.Item, true), Does.Contain("ShopView : BaseBindableItemView<ShopItemViewModel>"));
         }
 
         [Test]
@@ -304,11 +309,11 @@ namespace Cuvara.UIToolkit.Editor.Tests
         [Test]
         public void ExistingUxml_KeepsTheBaseClassesAndTheBindSignature()
         {
-            Assert.That(RenderExisting(ScreenType.Screen, true), Does.Contain(": BaseUIToolkitScreenPresenter<IShopView, ShopModel>"));
-            Assert.That(RenderExisting(ScreenType.Screen, false), Does.Contain(": BaseUIToolkitScreenPresenter<IShopView>"));
-            Assert.That(RenderExisting(ScreenType.Popup, true), Does.Contain(": BaseUIToolkitPopupPresenter<IShopView, ShopModel>"));
-            Assert.That(RenderExisting(ScreenType.Popup, false), Does.Contain(": BaseUIToolkitPopupPresenter<IShopView>"));
-            Assert.That(RenderExisting(ScreenType.Item, true), Does.Contain(": BaseUIToolkitItemPresenter<ShopView, ShopModel>"));
+            Assert.That(RenderExisting(ScreenType.Screen, true), Does.Contain(": BaseScreenViewModel<ShopModel>"));
+            Assert.That(RenderExisting(ScreenType.Screen, false), Does.Contain("RegisterScreen<ShopViewModel, ShopView>(ShopView.AssetKey)"));
+            Assert.That(RenderExisting(ScreenType.Popup, true), Does.Contain(": BasePopupViewModel<ShopModel>"));
+            Assert.That(RenderExisting(ScreenType.Popup, false), Does.Contain("RegisterPopup<ShopViewModel, ShopView>(ShopView.AssetKey)"));
+            Assert.That(RenderExisting(ScreenType.Item, true), Does.Contain(": BaseBindableItemView<ShopItemViewModel>"));
 
             foreach (var type in new[] { ScreenType.Screen, ScreenType.Popup })
             {
@@ -361,6 +366,12 @@ namespace Cuvara.UIToolkit.Editor.Tests
                 ScreenCreatorTemplates.SelectTestTemplate(), "Game", "Shop");
             Assert.That(test, Does.Contain("subs.LiveCount"));
             Assert.That(test, Does.Contain("leaked a subscription"));
+            Assert.That(test, Does.Contain("new ShopViewModel()"));
+            Assert.That(test, Does.Not.Contain("X_"));
+
+            var itemTest = ScreenCreatorTemplates.Substitute(
+                ScreenCreatorTemplates.SelectTestTemplate(ScreenType.Item), "Game", "Shop");
+            Assert.That(itemTest, Does.Contain("new ShopItemViewModel()"));
         }
 
         #endregion

@@ -57,8 +57,13 @@ namespace Cuvara.UIToolkit.VContainer
             return builder;
         }
 
-        /// <summary>Declares one screen: its presenter, its view, and the key its UXML loads from.</summary>
+        /// <summary>Declares one screen: its ViewModel (or legacy presenter), its view, and the key its UXML loads from.</summary>
         /// <remarks>
+        /// <para><b>MVVM:</b> <c>RegisterScreen&lt;ShopViewModel, ShopView&gt;(ShopView.AssetKey)</c>, where
+        /// <c>ShopViewModel : BaseScreenViewModel</c> and <c>ShopView : BaseBindableView&lt;ShopViewModel&gt;</c>.
+        /// A bindable view whose ViewModel type does not match fails here, at container build,
+        /// with both type names (<c>Documentation~/MVVM.md</c>).</para>
+        ///
         /// <para><b>Generic, so nothing is constructed by runtime <c>Type</c>.</b> The presenter is
         /// registered as itself, which means VContainer builds it with its real constructor
         /// dependencies — actual constructor injection rather than a service-locator call that
@@ -75,6 +80,8 @@ namespace Cuvara.UIToolkit.VContainer
             where TPresenter : class, IUIToolkitScreenPresenter
             where TView : class, Cuvara.UIToolkit.Core.IUIToolkitView
         {
+            ThrowIfViewModelMismatch(typeof(TPresenter), typeof(TView));
+
             builder.Register<TPresenter>(Lifetime.Scoped);
 
             // The registry is a singleton instance built at container build time, so the
@@ -101,6 +108,26 @@ namespace Cuvara.UIToolkit.VContainer
             where TView : class, Cuvara.UIToolkit.Core.IUIToolkitView
         {
             return builder.RegisterScreen<TPresenter, TView>(assetKey, options | ScreenOptions.Modal);
+        }
+
+        /// <summary>
+        /// A <c>BaseBindableView&lt;TViewModel&gt;</c> registered with a screen type that is not a
+        /// <c>TViewModel</c> would only fail when the screen opens. Failing at registration names
+        /// the mistake where it was made.
+        /// </summary>
+        internal static void ThrowIfViewModelMismatch(Type screenType, Type viewType)
+        {
+            for (var type = viewType; type != null && type != typeof(object); type = type.BaseType)
+            {
+                if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(BaseBindableView<>)) continue;
+
+                var viewModelType = type.GetGenericArguments()[0];
+                if (viewModelType.IsAssignableFrom(screenType)) return;
+
+                throw new InvalidOperationException(
+                    $"{viewType.Name} binds to {viewModelType.Name}, but is registered with {screenType.Name}. "
+                    + $"Register it as RegisterScreen<{viewModelType.Name}, {viewType.Name}>.");
+            }
         }
     }
 

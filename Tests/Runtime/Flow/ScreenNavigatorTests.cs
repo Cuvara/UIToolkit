@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // legacy MVP presenter coverage, kept until the presenters are removed in 0.13
+
 namespace Cuvara.UIToolkit.Flow.Tests
 {
     using System;

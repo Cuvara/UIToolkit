@@ -93,7 +93,7 @@ namespace Game.UI
 }
 ```
 
-Any base — `BaseUIToolkitView`, an item presenter's view, or nothing at all — works the
+Any base — `BaseBindableView<TViewModel>`, `BaseUIToolkitView`, a list row view, or nothing at all — works the
 same way; the generated half only ever adds properties and `AssignQueries`.
 
 ### 4. Auto-regen on save — the opt-in gate

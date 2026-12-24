@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // the deprecated presenter family references itself
+
 namespace Cuvara.UIToolkit.Flow
 {
     using System;
@@ -32,6 +34,7 @@ namespace Cuvara.UIToolkit.Flow
     /// must write is <c>OnBindAsync</c>.</para>
     /// </remarks>
     /// <typeparam name="TView">The screen's view interface. An interface, not a concrete view — a presenter that named a concrete <c>VisualElement</c>-bearing type could not be tested without a panel.</typeparam>
+    [System.Obsolete("MVP presenters are deprecated and will be removed in 0.13. Derive the screen from BaseScreenViewModel and its view from BaseBindableView<TViewModel>; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitScreenPresenter<TView> : IUIToolkitScreenPresenter, IFlowDriven
         where TView : class, IUIToolkitView
     {
@@ -160,6 +163,7 @@ namespace Cuvara.UIToolkit.Flow
     /// repeated here. It is a field, a property and one sealed override; there is no lifecycle
     /// logic in it.
     /// </remarks>
+    [System.Obsolete("MVP presenters are deprecated and will be removed in 0.13. Derive the screen from BaseScreenViewModel<TModel> and its view from BaseBindableView<TViewModel>; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitScreenPresenter<TView, TModel> : BaseUIToolkitScreenPresenter<TView>, IUIToolkitScreenPresenter<TModel>, IModelReceiver<TModel>
         where TView : class, IUIToolkitView
     {
@@ -186,6 +190,7 @@ namespace Cuvara.UIToolkit.Flow
     /// declaration as well as in the registration line — and because a popup almost always wants
     /// <see cref="Close"/>, which a full screen rarely does.
     /// </remarks>
+    [System.Obsolete("MVP presenters are deprecated and will be removed in 0.13. Derive the screen from BasePopupViewModel and its view from BaseBindableView<TViewModel>; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitPopupPresenter<TView> : BaseUIToolkitScreenPresenter<TView>
         where TView : class, IUIToolkitView
     {
@@ -199,6 +204,7 @@ namespace Cuvara.UIToolkit.Flow
     }
 
     /// <summary>The model-taking form of <see cref="BaseUIToolkitPopupPresenter{TView}"/>.</summary>
+    [System.Obsolete("MVP presenters are deprecated and will be removed in 0.13. Derive the screen from BasePopupViewModel<TModel> and its view from BaseBindableView<TViewModel>; see Documentation~/MIGRATION-0.12.md.")]
     public abstract class BaseUIToolkitPopupPresenter<TView, TModel> : BaseUIToolkitScreenPresenter<TView, TModel>
         where TView : class, IUIToolkitView
     {
