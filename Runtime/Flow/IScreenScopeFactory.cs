@@ -4,7 +4,7 @@ namespace Cuvara.UIToolkit.Flow
 
     /// <summary>One screen's container scope. Disposing it ends the screen.</summary>
     /// <remarks>
-    /// <para>A screen's lifetime IS this object's lifetime. The presenter, the view, anything the
+    /// <para>A screen's lifetime IS this object's lifetime. The ViewModel, the view, anything the
     /// screen registered and any screen-scoped services all go when this does — one concept, one
     /// <c>Dispose</c>, nothing for a screen author to remember.</para>
     ///

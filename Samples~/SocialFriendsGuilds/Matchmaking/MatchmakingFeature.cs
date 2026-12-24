@@ -3,11 +3,11 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
     using global::VContainer;
     using global::VContainer.Unity;
 
-    /// <summary>Registers the matchmaking queue widget and its in-sample fake server.</summary>
+    /// <summary>Registers the matchmaking queue ViewModel and its in-sample fake server.</summary>
     /// <remarks>
     /// <b>To use a real matchmaker, change one line:</b> replace <c>RegisterEntryPoint&lt;FakeMatchmakingSource&gt;()</c>
     /// with a registration of your own <see cref="IMatchmakingSource"/>, and register <see cref="IMatchmakingSampleControls"/>
-    /// as a no-op (or remove the sample-only row from the widget's UXML and constructor).
+    /// as a no-op (or remove the sample-only row from the widget's UXML and the outcome properties of the ViewModel).
     /// </remarks>
     public static class MatchmakingFeature
     {
@@ -17,7 +17,7 @@ namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
             // includes IMatchmakingSource and IMatchmakingSampleControls.
             builder.RegisterEntryPoint<FakeMatchmakingSource>();
 
-            builder.Register<MatchmakingWidget>(Lifetime.Singleton).As<ISocialPanel>();
+            builder.Register<MatchmakingViewModel>(Lifetime.Scoped);
         }
     }
 }

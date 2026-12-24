@@ -1,7 +1,7 @@
 # Social Friends and Guilds sample
 
 `Samples~/SocialFriendsGuilds` is a social hub with three independent panels: friends, guild and a matchmaking queue
-widget. It is built on the package's screen and presenter pattern and runs against in-sample fakes. It has no
+widget. It is built on the package's MVVM pattern (see [MVVM.md](MVVM.md)) and runs against in-sample fakes. It has no
 dependency on Netcode, Nakama or Shared.GameLogic. This page explains how it is built and how a game replaces each
 fake with a real backend. For import and run steps, see the sample's own `README.md`. For a chat panel in the same
 style, see [SOCIAL-CHAT-SAMPLE.md](SOCIAL-CHAT-SAMPLE.md).
@@ -12,64 +12,62 @@ style, see [SOCIAL-CHAT-SAMPLE.md](SOCIAL-CHAT-SAMPLE.md).
 SocialFriendsGuildsSampleBootstrap (MonoBehaviour)
   creates PanelSettings + UIDocument + RootUIDocument + SocialFriendsGuildsSampleScope
 SocialFriendsGuildsSampleScope (LifetimeScope)
-  RegisterUIToolkit, RegisterScreenFlow, SocialFriendsGuildsThemeSwitcher, ISocialToasts,
-  FriendsFeature / GuildFeature / MatchmakingFeature, RegisterScreen<SocialHubPresenter, SocialHubView>
-SocialHubPresenter ──► IReadOnlyList<ISocialPanel>
-        │                 ├── FriendsPanel     (Tab, order 0) ──► IFriendsSource     ◄── FakeFriendsSource
-        │                 ├── GuildPanel       (Tab, order 1) ──► IGuildSource       ◄── FakeGuildSource
-        │                 └── MatchmakingWidget (Dock)        ──► IMatchmakingSource ◄── FakeMatchmakingSource
-        └──► SocialHubView ──► UXML/USS in Resources/SocialFriendsGuilds/
+  RegisterUIToolkit, RegisterScreenFlow, SocialFriendsGuildsThemeSwitcher, ISocialToasts, ISocialConfirm,
+  FriendsFeature / GuildFeature / MatchmakingFeature, RegisterScreen<SocialHubViewModel, SocialHubView>
+SocialHubViewModel : BaseScreenViewModel
+  ├── FriendsPanelViewModel ──► IFriendsSource     ◄── FakeFriendsSource
+  ├── GuildPanelViewModel   ──► IGuildSource       ◄── FakeGuildSource   (GuildPermissions gates the commands)
+  └── MatchmakingViewModel  ──► IMatchmakingSource ◄── FakeMatchmakingSource
+SocialHubView : BaseBindableView<SocialHubViewModel>      (bound by the navigator)
+  ├── FriendsPanelView     : BaseBindableView<FriendsPanelViewModel>   (bound by hand)
+  ├── GuildPanelView       : BaseBindableView<GuildPanelViewModel>     (bound by hand)
+  └── MatchmakingView      : BaseBindableView<MatchmakingViewModel>    (bound by hand)
+        └──► UXML/USS in Resources/SocialFriendsGuilds/
 ```
 
 | Type | File | Role |
 |---|---|---|
-| `ISocialPanel`, `SocialPanelSlot`, `SocialIdentity`, `ISocialToasts` | `SocialPanels.cs` | The contract between the hub and a panel. |
-| `SocialHubView`, `SocialHubPresenter` | `SocialHubScreen.cs` | Header, tab strip, content area and dock. Builds the tabs from the registered panels. |
-| `IFriendsSource`, `FriendEntry`, `FriendState`, `FriendsResult` | `Friends/FriendsModel.cs` | The only contract the friends panel knows. |
+| `SocialIdentity`, `ISocialToasts`, `ISocialConfirm` | `SocialPanels.cs` | How a ViewModel reaches the player (toast, yes/no question) without touching a view. |
+| `SocialHubViewModel`, `SocialHubView` | `SocialHubScreen.cs` | The hub: selected tab, theme toggle and the three panel ViewModels; the view builds the tab strip and hosts the three panel views. |
+| `IFriendsSource`, `FriendEntry`, `FriendState`, `FriendsResult` | `Friends/FriendsModel.cs` | The only contract the friends ViewModel knows. |
 | `FakeFriendsSource` | `Friends/FakeFriendsSource.cs` | In-memory friend graph with latency, presence flips and incoming invites. |
-| `FriendsPanel` | `Friends/FriendsPanel.cs` | Sections of rows with per-state buttons. |
-| `IGuildSource`, `IGuildSampleControls`, `GuildSnapshot`, `GuildMember`, `GuildResult`, `GuildErrors` | `Guild/GuildModel.cs` | The only contract the guild panel knows. |
+| `FriendsPanelViewModel` | `Friends/FriendsPanelViewModel.cs` | Entries, the add field, one-request-at-a-time busy state, Invite / Accept / Remove / Block / Unblock commands. |
+| `FriendsPanelView` | `Friends/FriendsPanel.cs` | Sections of rows with per-state buttons. |
+| `IGuildSource`, `IGuildSampleControls`, `GuildSnapshot`, `GuildMember`, `GuildResult`, `GuildErrors` | `Guild/GuildModel.cs` | The only contract the guild ViewModel knows. |
 | `GuildRole`, `GuildAction`, `GuildPermissions` | `Guild/GuildPermissions.cs` | The permission matrix as a pure function. |
 | `FakeGuildSource` | `Guild/FakeGuildSource.cs` | In-memory guild that applies the same matrix and error strings as the server. |
-| `GuildPanel` | `Guild/GuildPanel.cs` | Member rows with role-gated buttons, invite row, leave. |
+| `GuildPanelViewModel`, `GuildMemberViewModel` | `Guild/GuildPanelViewModel.cs` | Guild state, invite and leave commands; one row ViewModel per member whose Promote / Demote / Kick commands take `CanExecute` from `GuildPermissions`. |
+| `GuildPanelView` | `Guild/GuildPanel.cs` | Member rows with role-gated buttons, invite row, leave. |
 | `IMatchmakingSource`, `IMatchmakingSampleControls`, `MatchmakingState`, `MatchmakingStatus`, `MatchmakingMode`, `MatchmakingResult` | `Matchmaking/MatchmakingModel.cs` | The only contract the widget knows. |
 | `FakeMatchmakingSource` | `Matchmaking/FakeMatchmakingSource.cs` | A ticket that matches, times out or is refused on a timer. |
-| `MatchmakingWidget` | `Matchmaking/MatchmakingWidget.cs` | The dock bar. |
-| `FriendsFeature`, `GuildFeature`, `MatchmakingFeature` | `*/…Feature.cs` | One `Register(IContainerBuilder)` per feature: source and panel. |
+| `MatchmakingViewModel` | `Matchmaking/MatchmakingViewModel.cs` | Status text and style, timer, Queue / Cancel commands, the cancel race. |
+| `MatchmakingView` | `Matchmaking/MatchmakingWidget.cs` | The dock bar. |
+| `FriendsFeature`, `GuildFeature`, `MatchmakingFeature` | `*/…Feature.cs` | One `Register(IContainerBuilder)` per feature: the source and the scoped panel ViewModel. |
 | `SocialFriendsGuildsThemeSwitcher` | `SocialFriendsGuildsThemeSwitcher.cs` | Light and dark switching through `ICuvaraThemeService`. |
 | `SocialFriendsGuildsAssets`, `SocialFriendsGuildsResourcesLoader` | `SocialFriendsGuildsAssets.cs` | `Resources` keys and the `IVisualTreeAssetLoader` that reads them. |
 
-## The panel contract
+## The ViewModel and view layering
 
-```csharp
-public enum SocialPanelSlot { Tab, Dock }
-
-public interface ISocialPanel : IDisposable
-{
-    string Title { get; }
-    int Order { get; }
-    SocialPanelSlot Slot { get; }
-    string UxmlKey { get; }
-    void Attach(VisualElement root);
-}
-```
-
-- A panel is a plain class registered `As<ISocialPanel>()`. The hub never names a concrete panel, so a panel can be
-  added or removed with one registration line.
-- `Slot` decides where the hub puts it: `Tab` panels get a tab button and a host in the content area, ordered by
-  `Order`; `Dock` panels get a host under the content and stay visible on every tab.
-- `UxmlKey` is a `Resources` path. The hub loads it with `IVisualTreeAssetLoader`, instantiates it into the host and
-  calls `Attach` with the instance. The panel queries its own named elements and hooks up its handlers.
-- `Dispose` releases every subscription. The hub registers each panel with `ScreenSubscriptions` before it awaits
-  any load, so a failed or cancelled load still disposes them all. A panel is a singleton and can be attached again
-  after a dispose, so `Attach` must reset its own state.
-- `ISocialToasts.Show(text)` is the only way a panel talks to the player outside its own UI. The scope backs it with
-  one lazy `ToastService` in the overlay.
+- The hub is the only screen. `SocialHubViewModel` is registered with `RegisterScreen<SocialHubViewModel, SocialHubView>`
+  and opened with `PushAsync<SocialHubViewModel>()`. It exposes the three panel ViewModels as get-only properties,
+  `SelectedTab` and `ThemeButtonText` as bindable properties, and the `SelectTab` and `ToggleTheme` commands.
+- A panel ViewModel is a plain class registered `Lifetime.Scoped`, so each open of the hub gets fresh ones. It never
+  sees a view: values reach the screen through `[CreateProperty]` properties, actions leave through `UICommand`s.
+  The hub calls `Start(subscriptions, cancellationToken)` on each from `OnInitializeAsync`; the source subscription
+  ends with the screen's `ScreenSubscriptions`, and the token tells a ViewModel that the screen has closed.
+- A panel view is a `BaseBindableView<TPanelViewModel>` created from its own UXML (read from `Resources`). The hub
+  view puts each panel's root in a host element and binds it by hand in `OnBind` (`panelView.Bind(vm.Friends)`),
+  and unbinds it in `OnUnbind`. The navigator binds the hub view only.
+- `ISocialToasts.Show(text)` and `ISocialConfirm.ConfirmAsync(...)` are how a ViewModel talks to the player outside
+  its own panel. The scope backs them with one lazy `ToastService` and the package `ConfirmDialog` in the overlay.
+- Rows whose buttons differ by state (friends, guild members) are built by hand when the ViewModel replaces its
+  `Entries` or `Members` list. Their buttons bind to commands through a `ViewBindings` that the view replaces on
+  every rebuild and releases on unbind.
 
 ## The three sources and their fakes
 
 Every source call is asynchronous (`UniTask`) and answers with a result struct. A refused request is a failed result
-with a message for the player, never an exception. The panels show a failure as a toast.
+with a message for the player, never an exception. The ViewModels show a failure as a toast.
 
 ### `IFriendsSource`
 
@@ -86,8 +84,8 @@ UniTask<IReadOnlyList<FriendEntry>> ListAsync();
 A `FriendEntry` is one edge as the local user sees it: `InviteSent`, `InviteReceived`, `Friend` or `Blocked`, plus
 `Online` for a friend. `userId` is what the player typed or the row carries (an id or a display name); the source
 resolves it. Inviting a user who already invited you makes the two invites a friendship. `Changed` is raised after
-every success and when the world moves on its own, and the panel then re-lists. The panel runs one request at a time
-and discards a slow older list.
+every success and when the world moves on its own, and the ViewModel then re-lists. It runs one request at a time
+(`IsIdle` is false and every command is disabled meanwhile) and discards a slow older list.
 
 `FakeFriendsSource` is an `ITickable`: a 250 ms latency on every call, a presence flip every 5 to 10 seconds and a new
 incoming invite every 20 to 30 seconds. It refuses invites to yourself, twice, to a user you blocked and to `Nox`,
@@ -106,7 +104,7 @@ UniTask<GuildResult> LeaveAsync();
 ```
 
 A `GuildSnapshot` carries `InGuild`, `Name`, `MemberLimit`, `LocalUserId`, `LocalRole` and the member list. The
-panel renders the snapshot and asks `GuildPermissions` which buttons to show. `GuildErrors` holds the strings the
+ViewModel builds one row ViewModel per member; each row's Promote, Demote and Kick commands take `CanExecute` from `GuildPermissions`, and the view shows a button only while its command can execute. `GuildErrors` holds the strings the
 server returns (`permission denied`, `cannot target yourself`, the last-leader message, `guild is full`); the fake
 returns exactly those.
 
@@ -160,7 +158,7 @@ void Dismiss();
 ```
 
 `StateChanged` is raised on every status change and once per whole second of search time while searching, so the
-widget's timer needs no clock of its own. `Dismiss` leaves `Matched`, `TimedOut` or `Error` for `Idle`.
+ViewModel's timer needs no clock of its own. `Dismiss` leaves `Matched`, `TimedOut` or `Error` for `Idle`.
 `IMatchmakingSampleControls` (`ScenarioLabels`, `ScenarioIndex`) belongs to the fake only.
 
 ## Matchmaking states
@@ -176,18 +174,18 @@ widget's timer needs no clock of its own. `Dismiss` leaves `Matched`, `TimedOut`
 | `Error` | A queue request was refused; `Error` is set (for example "only the party leader can queue"). | `Queue` again, or `Dismiss`. |
 
 **Timeout.** `FakeMatchmakingSource` drops a ticket when its elapsed time reaches `TimeoutSeconds`: 12 s in the
-time-out scenario and 30 s otherwise. The widget shows "Timed out after mm:ss. No match found.", raises one toast and
+time-out scenario and 30 s otherwise. The ViewModel shows "Timed out after mm:ss. No match found.", raises one toast and
 turns the primary button into **Queue again**.
 
-**Cancel races.** Cancel pressed while `Queuing` has no ticket to send yet, so the widget remembers it and sends the
+**Cancel races.** Cancel pressed while `Queuing` has no ticket to send yet, so the ViewModel remembers it and sends the
 cancel the moment the ticket arrives. A cancel for a ticket that matched or timed out first is refused with "ticket
 is no longer queued", and the server's answer stands.
 
-**One feedback per status.** The widget toasts once when it enters `Error` or `TimedOut`, not on every one-second
+**One feedback per status.** The ViewModel toasts once when it enters `Error` or `TimedOut`, not on every one-second
 tick.
 
-The matchmaking widget is a singleton that outlives its UI: `Dispose` detaches the elements and the subscription,
-and the next `Attach` renders whatever the source holds by then.
+The matchmaking ViewModel is scoped to the hub screen: `Start` subscribes and renders whatever the source holds at
+that moment, and the subscription ends when the screen closes.
 
 ## Theming
 
@@ -212,7 +210,7 @@ button toggles it. See [THEMING.md](THEMING.md) for the token contract.
 
 ## Replacing the fakes with real backends
 
-Each panel depends only on its interface, so the change is in the feature's `Register` method.
+Each panel ViewModel depends only on its interface, so the change is in the feature's `Register` method.
 
 1. Write a class that implements the interface over your backend.
 2. In the feature's `Register`, replace the fake registration with yours:
@@ -220,7 +218,7 @@ Each panel depends only on its interface, so the change is in the feature's `Reg
    ```csharp
    // FriendsFeature.Register
    builder.Register<MyFriendsSource>(Lifetime.Singleton).As<IFriendsSource>();
-   builder.Register<FriendsPanel>(Lifetime.Singleton).As<ISocialPanel>();
+   builder.Register<FriendsPanelViewModel>(Lifetime.Scoped);
    ```
 
    The fakes for friends and matchmaking use `RegisterEntryPoint` so VContainer ticks them. A real source that needs
@@ -228,7 +226,7 @@ Each panel depends only on its interface, so the change is in the feature's `Reg
 3. Keep the contract: return a failed result for a refused request instead of throwing, and raise `Changed` (or
    `StateChanged`) on the main thread after every change.
 4. For the guild, register an `IGuildSampleControls` no-op, or remove the **Play as** and **Rejoin** buttons from
-   `GuildPanel.uxml` and the code that binds them. Do the same for the outcome dropdown of `MatchmakingWidget.uxml`
+   `GuildPanel.uxml` and the code that binds them (`GuildPanelView`, `GuildPanelViewModel`). Do the same for the outcome dropdown of `MatchmakingWidget.uxml`
    and `IMatchmakingSampleControls`.
 
 With Netcode, the three interfaces map onto the client social API in `Runtime/Social`, which ADR-37 describes. Its
@@ -239,8 +237,8 @@ Map the guild role to the Nakama group member state (0 superadmin, 1 admin, 2 me
 `Matched` and `TimedOut` states. A party member who is not the leader is refused by the server; surface that as
 `Error`.
 
-The sources here answer synchronously after a fixed delay. A network source answers when the server does. The
-panels already guard this: friends runs one request at a time and discards a stale list, guild ignores a refresh that
+The sources here answer after a fixed delay. A network source answers when the server does. The
+ViewModels already guard this: friends runs one request at a time and discards a stale list, guild ignores a refresh that
 a newer one overtook, and matchmaking handles a cancel that races a match.
 
 Delete the fake sources and the sample-only controls when you no longer need them. Keep `GuildPermissions` as the UI

@@ -10,20 +10,20 @@ namespace Cuvara.UIToolkit.Ecs
     /// <remarks>
     /// <para><b>This exists because two lifetimes have to be joined and neither owns the
     /// other.</b> ECS systems live in a <see cref="World"/> and are created once at bootstrap.
-    /// A screen's Presenter lives in a DI child scope, created when the screen opens and
-    /// disposed when it closes. A Presenter that registers itself as a sink and forgets to
+    /// A screen's ViewModel lives in a DI child scope, created when the screen opens and
+    /// disposed when it closes. A ViewModel that registers itself as a sink and forgets to
     /// unregister leaves the bridge pushing into a closed screen — which, because the sink
-    /// keeps the Presenter alive, keeps the View alive, which keeps the visual tree alive.
+    /// keeps the ViewModel alive, keeps the View alive, which keeps the visual tree alive.
     /// That is the standard UI leak, and it does not announce itself.</para>
     ///
     /// <para>Register this in a screen's child scope and let the scope dispose it. One
-    /// <c>scope.Dispose()</c> then unhooks the sink, the Presenter's event subscriptions and
+    /// <c>scope.Dispose()</c> then unhooks the sink, the ViewModel's event subscriptions and
     /// the view together, rather than leaving each to be remembered separately:</para>
     /// <code>
-    /// builder.Register&lt;HudPresenter&gt;(Lifetime.Scoped).AsSelf().AsImplementedInterfaces();
+    /// builder.Register&lt;HudViewModel&gt;(Lifetime.Scoped).AsSelf().AsImplementedInterfaces();
     /// builder.Register(container =&gt; EcsSinkRegistration.Bind(
     ///         container.Resolve&lt;HudBridge&gt;(),
-    ///         container.Resolve&lt;HudPresenter&gt;()),
+    ///         container.Resolve&lt;HudViewModel&gt;()),
     ///     Lifetime.Scoped);
     /// </code>
     ///

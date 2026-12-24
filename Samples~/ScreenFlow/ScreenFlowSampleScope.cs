@@ -25,9 +25,9 @@ namespace Cuvara.UIToolkit.Samples.ScreenFlow
 
             // One line per screen. Compiler-checked, greppable, and nothing is constructed by
             // runtime Type — so no [Preserve] and no service locator anywhere.
-            builder.RegisterScreen<RootScreenPresenter,   RootScreenView>  ("RootScreen");
-            builder.RegisterScreen<SecondScreenPresenter, SecondScreenView>("SecondScreen");
-            builder.RegisterPopup <ConfirmPopupPresenter, ConfirmPopupView>("ConfirmPopup",
+            builder.RegisterScreen<RootScreenViewModel,   RootScreenView>  ("RootScreen");
+            builder.RegisterScreen<SecondScreenViewModel, SecondScreenView>("SecondScreen");
+            builder.RegisterPopup <ConfirmPopupViewModel, ConfirmPopupView>("ConfirmPopup",
                 ScreenOptions.Modal | ScreenOptions.DimsBelow | ScreenOptions.CloseOnTapOutside);
 
             builder.RegisterEntryPoint<ScreenFlowSampleBootstrap>();

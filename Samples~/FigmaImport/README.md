@@ -1,8 +1,8 @@
 # Figma Import
 
 An end-to-end example of a game adopting Unity's **UI Toolkit Connector for Figma**
-(`com.unity.ui.figma`) with this package: an imported screen driven by a Model, View and
-Presenter, the Cuvara theme fed by the Figma tokens, a light/dark mode switch, and the
+(`com.unity.ui.figma`) with this package: an imported screen driven by a Model, ViewModel and
+bindable View, the Cuvara theme fed by the Figma tokens, a light/dark mode switch, and the
 package's own dialog and toasts following the same tokens.
 
 Import it, open `FigmaImportSample.unity`, press Play. Click **Buy** for the confirm dialog and
@@ -20,7 +20,7 @@ connector.
 | `ConnectorOutput/` | the connector | stand-in for `Assets/Figma/<file>/`: `ShopCard.uxml`/`.uss`, the `PriceTag` component, `tokens.uss`, `light.uss`, `dark.uss`, `images/`, `.figma-manifest.json` |
 | `ShopFigmaProfile.asset` | the game | the `FigmaProfile` for this file: class prefix `shop`, 13 of the 20 theme roles mapped to Figma tokens, mode sheets, output folders |
 | `Theme/cuvara-theme-bridge.uss` | the game, generated | `--cuvara-*: var(--figma-token);` aliases, exactly as **Regenerate Token Bridges** writes them for the profile |
-| `ShopCardScreen.cs` | the game | Model, View interface, View and Presenter, started from **Create Screen > Existing UXML** |
+| `ShopCardScreen.cs` | the game | Model, ViewModel and bindable View, started from **Create Screen > Existing UXML** |
 | `FigmaModeSwitcher.cs` | the game | remembers light or dark and calls the theme service, which switches the document root and attached imported screens |
 | `FigmaImportSampleScope.cs` | the game | VContainer composition: package, loader, screen, theme sheets |
 | `FigmaImportSampleBootstrap.cs` | the game | attaches the theme sheets, adds the toolbar, opens ShopCard |
@@ -51,9 +51,10 @@ Figma file ──(plugin push)──► connector ──► Assets/Figma/<file>/
 - **Modes.** `ICuvaraThemeService.SetModeSheet` re-themes the built-in UI. An imported screen
   links its own `tokens.uss` and `light.uss`, and those re-declare the tokens on the screen's
   root, below the document root. The theme service keeps such a screen on the current mode:
-  `FigmaModeSwitcher` declares both sheets with `RegisterModeSheets`, and a presenter attaches
-  its screen with `subs.Add(modes.Track(this.View.Root))`, which calls `AttachScreen`, so
-  tracking ends when the screen closes. See `Documentation~/THEMING.md` in the package.
+  `FigmaModeSwitcher` declares both sheets with `RegisterModeSheets`, and the host attaches
+  the screen's root with `modes.Track(navigator.Top.View.Root)`, which calls `AttachScreen`
+  (a ViewModel never sees its view, so it is not the ViewModel's job); dispose the returned
+  subscription when the screen closes. See `Documentation~/THEMING.md` in the package.
 - **Elements.** The connector emits no `name` attributes except `text-<i>` inside templates.
   `ShopCardView` finds the item name, the description and the Buy button by their component
   classes (`shop-card-title`, `shop-card-description`, `shop-primary-button`), and the price by
@@ -112,15 +113,15 @@ Figma and push again; never edit the imported UXML.
    `UxmlCodegenCli validate Assets/Figma/<file> --prefix <prefix>` on the committed import.
 8. **Create the screen:** **Assets > Cuvara > Create Screen**, Source **Existing UXML (e.g.
    Figma import)**, pick the imported `.uxml`, output to a game-owned folder. Register it with
-   the line the generated presenter carries,
-   `builder.RegisterScreen<XPresenter, XView>(XView.AssetKey)`, and make your
+   the line the generated ViewModel carries,
+   `builder.RegisterScreen<XViewModel, XView>(XView.AssetKey)`, and make your
    `IVisualTreeAssetLoader` resolve `XView.AssetKey` to the imported UXML. Then add the queries
    and bindings by hand, as `ShopCardScreen.cs` shows.
 9. **Attach the theme:** overrides `tokens.uss`, then `cuvara-theme-bridge.uss`; mode sheet
    `light.uss` (code as in `FigmaImportSampleBootstrap`, or the `RootUIDocument` fields).
 10. **Switch modes** with `ICuvaraThemeService.SetModeSheet`. Register every mode sheet once with
     `RegisterModeSheets`, and attach each open imported screen with `AttachScreen` (disposed when
-    the screen closes), as `FigmaModeSwitcher` and `ShopCardPresenter` do.
+    the screen closes), as `FigmaModeSwitcher` and `FigmaImportSampleBootstrap` do.
 
 Never edit files in `Assets/Figma/<file>/`. The next push rewrites them, and the connector's
 write-back would see your edits as design changes.

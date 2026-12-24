@@ -92,15 +92,15 @@ namespace Cuvara.UIToolkit.Flow.Tests
     }
 
     /// <summary>
-    /// A presenter whose <c>OnBindAsync</c> can be held open, so a test can close the screen
+    /// A screen ViewModel whose <c>OnInitializeAsync</c> can be held open, so a test can close the screen
     /// while its bind is still awaiting.
     /// </summary>
     /// <remarks>
-    /// Every other presenter here binds synchronously — <c>UniTask.CompletedTask</c> — so the
+    /// Every other screen here initializes synchronously — <c>UniTask.CompletedTask</c> — so the
     /// window between "bind started" and "bind finished" has never existed in a test. The
     /// cancellation path is real code that nothing has ever executed.
     /// </remarks>
-    internal sealed class SlowBindPresenter : BaseUIToolkitScreenPresenter<ITestScreenView>
+    internal sealed class SlowBindViewModel : BaseScreenViewModel
     {
         private readonly UniTaskCompletionSource gate = new();
 
@@ -112,7 +112,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         /// <summary>Lets the held bind finish.</summary>
         public void Release() => this.gate.TrySetResult();
 
-        protected override async UniTask OnBindAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        protected override async UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
             this.BindEntered = true;
             this.TokenSeen   = cancellationToken;
@@ -124,7 +124,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         }
     }
 
-    internal class TestScreenPresenter : BaseUIToolkitScreenPresenter<ITestScreenView>
+    internal class TestScreenViewModel : BaseScreenViewModel
     {
         public int BindCount, ActivateCount, DeactivateCount, SuspendCount, ResumeCount;
 
@@ -132,7 +132,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
         public bool ConsumeBack;
 
-        protected override UniTask OnBindAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        protected override UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
             ++this.BindCount;
             this.LastSubscriptions = subscriptions;
@@ -150,37 +150,37 @@ namespace Cuvara.UIToolkit.Flow.Tests
         protected override bool OnBackRequested() => this.ConsumeBack;
     }
 
-    internal sealed class SecondScreenPresenter : TestScreenPresenter
+    internal sealed class SecondScreenViewModel : TestScreenViewModel
     {
     }
 
     /// <summary>Registers a subscription that throws when released.</summary>
-    internal sealed class BadTeardownPresenter : BaseUIToolkitScreenPresenter<ITestScreenView>
+    internal sealed class BadTeardownViewModel : BaseScreenViewModel
     {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        protected override UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
             subscriptions.AddAction(() => throw new InvalidOperationException("teardown boom"));
             return UniTask.CompletedTask;
         }
     }
 
-    internal sealed class ModalPresenter : TestScreenPresenter
+    internal sealed class ModalViewModel : TestScreenViewModel
     {
     }
 
-    internal sealed class FailingPresenter : BaseUIToolkitScreenPresenter<ITestScreenView>
+    internal sealed class FailingScreenViewModel : BaseScreenViewModel
     {
-        protected override UniTask OnBindAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        protected override UniTask OnInitializeAsync(ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
             throw new InvalidOperationException("bind failed on purpose");
         }
     }
 
-    internal sealed class ModelPresenter : BaseUIToolkitScreenPresenter<ITestScreenView, string>
+    internal sealed class ModelViewModel : BaseScreenViewModel<string>
     {
         public string Received;
 
-        protected override UniTask OnBindAsync(string model, ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
+        protected override UniTask OnInitializeAsync(string model, ScreenSubscriptions subscriptions, CancellationToken cancellationToken)
         {
             this.Received = model;
             return UniTask.CompletedTask;
@@ -214,7 +214,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
         /// <summary>Captured as the scope factory creates it, so a test can reach the instance
         /// the navigator is using without the fake growing a lookup API it has no other use for.</summary>
-        private SlowBindPresenter lastSlowBind;
+        private SlowBindViewModel lastSlowBind;
 
         [SetUp]
         public void SetUp()
@@ -229,19 +229,19 @@ namespace Cuvara.UIToolkit.Flow.Tests
             this.scopes   = new();
             this.registry = new();
 
-            this.registry.Register(typeof(TestScreenPresenter), typeof(TestScreenView), ScreenKey);
-            this.registry.Register(typeof(SecondScreenPresenter), typeof(TestScreenView), SecondKey);
-            this.registry.Register(typeof(ModalPresenter), typeof(TestScreenView), ModalKey, ScreenOptions.Modal);
-            this.registry.Register(typeof(FailingPresenter), typeof(TestScreenView), ScreenKey);
-            this.registry.Register(typeof(ModelPresenter), typeof(TestScreenView), ScreenKey);
-            this.registry.Register(typeof(SlowBindPresenter), typeof(TestScreenView), ScreenKey);
+            this.registry.Register(typeof(TestScreenViewModel), typeof(TestScreenView), ScreenKey);
+            this.registry.Register(typeof(SecondScreenViewModel), typeof(TestScreenView), SecondKey);
+            this.registry.Register(typeof(ModalViewModel), typeof(TestScreenView), ModalKey, ScreenOptions.Modal);
+            this.registry.Register(typeof(FailingScreenViewModel), typeof(TestScreenView), ScreenKey);
+            this.registry.Register(typeof(ModelViewModel), typeof(TestScreenView), ScreenKey);
+            this.registry.Register(typeof(SlowBindViewModel), typeof(TestScreenView), ScreenKey);
 
-            this.scopes.Bind<TestScreenPresenter>(() => new TestScreenPresenter());
-            this.scopes.Bind<SecondScreenPresenter>(() => new SecondScreenPresenter());
-            this.scopes.Bind<ModalPresenter>(() => new ModalPresenter());
-            this.scopes.Bind<FailingPresenter>(() => new FailingPresenter());
-            this.scopes.Bind<ModelPresenter>(() => new ModelPresenter());
-            this.scopes.Bind<SlowBindPresenter>(() => this.lastSlowBind = new SlowBindPresenter());
+            this.scopes.Bind<TestScreenViewModel>(() => new TestScreenViewModel());
+            this.scopes.Bind<SecondScreenViewModel>(() => new SecondScreenViewModel());
+            this.scopes.Bind<ModalViewModel>(() => new ModalViewModel());
+            this.scopes.Bind<FailingScreenViewModel>(() => new FailingScreenViewModel());
+            this.scopes.Bind<ModelViewModel>(() => new ModelViewModel());
+            this.scopes.Bind<SlowBindViewModel>(() => this.lastSlowBind = new SlowBindViewModel());
 
             this.nav = new(
                 this.registry,
@@ -260,13 +260,13 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator PushOpensAScreenIntoTheShowLayer() => UniTask.ToCoroutine(async () =>
         {
-            var presenter = await this.nav.PushAsync<TestScreenPresenter>();
+            var screen = await this.nav.PushAsync<TestScreenViewModel>();
 
             Assert.That(this.nav.Depth, Is.EqualTo(1));
-            Assert.That(this.nav.Top, Is.SameAs(presenter));
-            Assert.That(presenter.State, Is.EqualTo(ScreenLifecycleState.Active));
-            Assert.That(presenter.BindCount, Is.EqualTo(1));
-            Assert.That(presenter.ActivateCount, Is.EqualTo(1));
+            Assert.That(this.nav.Top, Is.SameAs(screen));
+            Assert.That(screen.State, Is.EqualTo(ScreenLifecycleState.Active));
+            Assert.That(screen.BindCount, Is.EqualTo(1));
+            Assert.That(screen.ActivateCount, Is.EqualTo(1));
             Assert.That(this.showLayer.childCount, Is.EqualTo(1));
         });
 
@@ -282,34 +282,34 @@ namespace Cuvara.UIToolkit.Flow.Tests
         /// been observed doing anything.
         ///
         /// <para>It matters because the token is the only thing a screen author can honour. A
-        /// long OnBindAsync — a server call, a large asset — that keeps running after its
+        /// long OnInitializeAsync — a server call, a large asset — that keeps running after its
         /// screen is gone will write into a disposed view when it returns, and the exception
         /// surfaces far from the navigation that caused it.</para>
         /// </remarks>
         [UnityTest]
         public IEnumerator DisposingWhileABindIsInFlightCancelsThatBindsToken() => UniTask.ToCoroutine(async () =>
         {
-            SlowBindPresenter presenter = null;
+            SlowBindViewModel screen = null;
 
-            // Do NOT await: the push is deliberately left hanging inside OnBindAsync.
-            var pushing = this.nav.PushAsync<SlowBindPresenter>();
+            // Do NOT await: the push is deliberately left hanging inside OnInitializeAsync.
+            var pushing = this.nav.PushAsync<SlowBindViewModel>();
 
             await UniTask.Yield();
 
-            presenter = this.lastSlowBind;
-            Assert.That(presenter, Is.Not.Null, "the presenter was never constructed");
-            Assert.That(presenter.BindEntered, Is.True, "OnBindAsync was never entered, so nothing is in flight and this test proves nothing");
-            Assert.That(presenter.BindReturned, Is.False, "the bind completed synchronously — the gate did not hold it");
+            screen = this.lastSlowBind;
+            Assert.That(screen, Is.Not.Null, "the screen ViewModel was never constructed");
+            Assert.That(screen.BindEntered, Is.True, "OnInitializeAsync was never entered, so nothing is in flight and this test proves nothing");
+            Assert.That(screen.BindReturned, Is.False, "the bind completed synchronously — the gate did not hold it");
 
-            Assert.That(presenter.TokenSeen.IsCancellationRequested, Is.False,
+            Assert.That(screen.TokenSeen.IsCancellationRequested, Is.False,
                 "the token was already cancelled before anything cancelled it");
 
             this.nav.Dispose();
 
-            Assert.That(presenter.TokenSeen.IsCancellationRequested, Is.True,
+            Assert.That(screen.TokenSeen.IsCancellationRequested, Is.True,
                 "disposing the navigator did not cancel the in-flight bind's token — a screen closed mid-bind keeps running and writes into a view that is gone");
 
-            presenter.Release();
+            screen.Release();
             try { await pushing; } catch { /* the push may fault; the token is what is under test */ }
         });
 
@@ -318,8 +318,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator PushingASecondScreenSuspendsTheFirst() => UniTask.ToCoroutine(async () =>
         {
-            var first = await this.nav.PushAsync<TestScreenPresenter>();
-            var second = await this.nav.PushAsync<SecondScreenPresenter>();
+            var first = await this.nav.PushAsync<TestScreenViewModel>();
+            var second = await this.nav.PushAsync<SecondScreenViewModel>();
 
             Assert.That(this.nav.Depth, Is.EqualTo(2));
             Assert.That(first.State, Is.EqualTo(ScreenLifecycleState.Suspended));
@@ -334,8 +334,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // The hazard this whole layer is written against: in the old framework, hiding a
             // screen called Dispose() on an object that kept living.
-            await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
             Assert.That(this.scopes.Disposed, Is.Zero, "suspending must not dispose a scope");
         });
@@ -343,9 +343,9 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator AModelIsDeliveredToTheScreen() => UniTask.ToCoroutine(async () =>
         {
-            var presenter = await this.nav.PushAsync<ModelPresenter, string>("hello");
+            var screen = await this.nav.PushAsync<ModelViewModel, string>("hello");
 
-            Assert.That(presenter.Received, Is.EqualTo("hello"));
+            Assert.That(screen.Received, Is.EqualTo("hello"));
         });
 
         #endregion
@@ -355,8 +355,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator PopDisposesTheScopeAndResumesBelow() => UniTask.ToCoroutine(async () =>
         {
-            var first = await this.nav.PushAsync<TestScreenPresenter>();
-            var second = await this.nav.PushAsync<SecondScreenPresenter>();
+            var first = await this.nav.PushAsync<TestScreenViewModel>();
+            var second = await this.nav.PushAsync<SecondScreenViewModel>();
 
             await this.nav.PopAsync();
 
@@ -372,21 +372,21 @@ namespace Cuvara.UIToolkit.Flow.Tests
         public IEnumerator PopReleasesTheScreenSubscriptions() => UniTask.ToCoroutine(async () =>
         {
             // The author writes no teardown. This is what makes that true.
-            var presenter = await this.nav.PushAsync<TestScreenPresenter>();
-            presenter.LastSubscriptions.AddAction(() => { });
+            var screen = await this.nav.PushAsync<TestScreenViewModel>();
+            screen.LastSubscriptions.AddAction(() => { });
 
-            Assert.That(presenter.LastSubscriptions.LiveCount, Is.EqualTo(1), "precondition");
+            Assert.That(screen.LastSubscriptions.LiveCount, Is.EqualTo(1), "precondition");
 
             await this.nav.PopAsync();
 
-            Assert.That(presenter.LastSubscriptions.IsDisposed, Is.True);
-            Assert.That(presenter.LastSubscriptions.LiveCount, Is.Zero);
+            Assert.That(screen.LastSubscriptions.IsDisposed, Is.True);
+            Assert.That(screen.LastSubscriptions.LiveCount, Is.Zero);
         });
 
         [UnityTest]
         public IEnumerator PopDetachesTheViewFromItsLayer() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
             Assert.That(this.showLayer.childCount, Is.EqualTo(1), "precondition");
 
             await this.nav.PopAsync();
@@ -405,8 +405,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator PopAllClosesEverything() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
             await this.nav.PopAllAsync();
 
@@ -417,8 +417,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator PopToRootLeavesOne() => UniTask.ToCoroutine(async () =>
         {
-            var first = await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            var first = await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
             await this.nav.PopToRootAsync();
 
@@ -436,10 +436,10 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // Resuming the screen below between the close and the open would flash it into view
             // for a frame. This is the assertion that pins the ordering.
-            var bottom = await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            var bottom = await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
-            await this.nav.ReplaceAsync<ModalPresenter>();
+            await this.nav.ReplaceAsync<ModalViewModel>();
 
             Assert.That(bottom.ResumeCount, Is.Zero, "the screen below must never have been resumed");
             Assert.That(this.nav.Depth, Is.EqualTo(2));
@@ -452,7 +452,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator AModalGoesIntoTheOverlayLayer() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<ModalPresenter>();
+            await this.nav.PushAsync<ModalViewModel>();
 
             Assert.That(this.overlayLayer.childCount, Is.EqualTo(1));
             Assert.That(this.showLayer.childCount, Is.Zero);
@@ -461,9 +461,9 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator AnOpaqueModalSuspendsWhatIsBelow() => UniTask.ToCoroutine(async () =>
         {
-            var below = await this.nav.PushAsync<TestScreenPresenter>();
+            var below = await this.nav.PushAsync<TestScreenViewModel>();
 
-            await this.nav.PushAsync<ModalPresenter>();
+            await this.nav.PushAsync<ModalViewModel>();
 
             Assert.That(below.State, Is.EqualTo(ScreenLifecycleState.Suspended));
         });
@@ -473,36 +473,36 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // The behaviour test for ScreenOptions.DimsBelow. A dialog over a live HUD that froze
             // the HUD would look broken; one that left it clickable would be worse.
-            this.registry.Register(typeof(DimmingModalPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(DimmingModalViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.DimsBelow);
-            this.scopes.Bind<DimmingModalPresenter>(() => new DimmingModalPresenter());
+            this.scopes.Bind<DimmingModalViewModel>(() => new DimmingModalViewModel());
 
-            var below = await this.nav.PushAsync<TestScreenPresenter>();
+            var below = await this.nav.PushAsync<TestScreenViewModel>();
 
-            await this.nav.PushAsync<DimmingModalPresenter>();
+            await this.nav.PushAsync<DimmingModalViewModel>();
 
             Assert.That(below.State, Is.EqualTo(ScreenLifecycleState.Active), "DimsBelow must not suspend");
             Assert.That(below.SuspendCount, Is.Zero);
-            Assert.That(((IUIToolkitScreenPresenter)below).View.Root.pickingMode, Is.EqualTo(PickingMode.Ignore),
+            Assert.That(((IUIToolkitScreen)below).View.Root.pickingMode, Is.EqualTo(PickingMode.Ignore),
                 "DimsBelow must stop the screen below being interactive");
         });
 
         [UnityTest]
         public IEnumerator ClosingADimmingModalMakesWhatIsBelowInteractiveAgain() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(DimmingModalPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(DimmingModalViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.DimsBelow);
-            this.scopes.Bind<DimmingModalPresenter>(() => new DimmingModalPresenter());
+            this.scopes.Bind<DimmingModalViewModel>(() => new DimmingModalViewModel());
 
-            var below = await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<DimmingModalPresenter>();
+            var below = await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<DimmingModalViewModel>();
 
             await this.nav.PopAsync();
 
-            Assert.That(((IUIToolkitScreenPresenter)below).View.Root.pickingMode, Is.EqualTo(PickingMode.Position));
+            Assert.That(((IUIToolkitScreen)below).View.Root.pickingMode, Is.EqualTo(PickingMode.Position));
         });
 
-        internal sealed class DimmingModalPresenter : TestScreenPresenter
+        internal sealed class DimmingModalViewModel : TestScreenViewModel
         {
         }
 
@@ -513,12 +513,12 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator CloseOnTapOutside_ScrimIsInsertedInOverlayLayer() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(TapOutsideModalPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(TapOutsideModalViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.CloseOnTapOutside);
-            this.scopes.Bind<TapOutsideModalPresenter>(() => new TapOutsideModalPresenter());
+            this.scopes.Bind<TapOutsideModalViewModel>(() => new TapOutsideModalViewModel());
 
-            await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<TapOutsideModalPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<TapOutsideModalViewModel>();
 
             // Overlay should have: scrim + modal view
             Assert.That(this.overlayLayer.childCount, Is.EqualTo(2), "scrim + modal view");
@@ -528,12 +528,12 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator CloseOnTapOutside_ScrimIsRemovedOnPop() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(TapOutsideModalPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(TapOutsideModalViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.CloseOnTapOutside);
-            this.scopes.Bind<TapOutsideModalPresenter>(() => new TapOutsideModalPresenter());
+            this.scopes.Bind<TapOutsideModalViewModel>(() => new TapOutsideModalViewModel());
 
-            await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<TapOutsideModalPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<TapOutsideModalViewModel>();
 
             await this.nav.PopAsync();
 
@@ -544,11 +544,11 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator CloseOnTapOutside_WithDimsBelow_ScrimIsSemiTransparent() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(TapOutsideDimPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(TapOutsideDimViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.CloseOnTapOutside | ScreenOptions.DimsBelow);
-            this.scopes.Bind<TapOutsideDimPresenter>(() => new TapOutsideDimPresenter());
+            this.scopes.Bind<TapOutsideDimViewModel>(() => new TapOutsideDimViewModel());
 
-            await this.nav.PushAsync<TapOutsideDimPresenter>();
+            await this.nav.PushAsync<TapOutsideDimViewModel>();
 
             // The dim colour is theme now (cuvara-scrim--dim reads --cuvara-color-scrim), so the
             // assertion is that the class is set and the theme sheet reaches the scrim. These
@@ -564,11 +564,11 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator CloseOnTapOutside_WithoutDimsBelow_ScrimIsNotDimmed() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(TapOutsideModalPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(TapOutsideModalViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.CloseOnTapOutside);
-            this.scopes.Bind<TapOutsideModalPresenter>(() => new TapOutsideModalPresenter());
+            this.scopes.Bind<TapOutsideModalViewModel>(() => new TapOutsideModalViewModel());
 
-            await this.nav.PushAsync<TapOutsideModalPresenter>();
+            await this.nav.PushAsync<TapOutsideModalViewModel>();
 
             var scrim = this.overlayLayer[0];
             Assert.That(scrim.ClassListContains(CuvaraTheme.ScrimUssClassName), Is.True);
@@ -579,13 +579,13 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator CloseOnTapOutside_WithDimsBelow_NoThemeSheet_FallsBackToInlineHalfBlack() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(TapOutsideDimPresenter), typeof(TestScreenView), ModalKey,
+            this.registry.Register(typeof(TapOutsideDimViewModel), typeof(TestScreenView), ModalKey,
                 ScreenOptions.Modal | ScreenOptions.CloseOnTapOutside | ScreenOptions.DimsBelow);
-            this.scopes.Bind<TapOutsideDimPresenter>(() => new TapOutsideDimPresenter());
+            this.scopes.Bind<TapOutsideDimViewModel>(() => new TapOutsideDimViewModel());
 
             using (CuvaraTheme.OverrideDefaultStyleSheet(null))
             {
-                await this.nav.PushAsync<TapOutsideDimPresenter>();
+                await this.nav.PushAsync<TapOutsideDimViewModel>();
             }
 
             var color = this.overlayLayer[0].style.backgroundColor.value;
@@ -593,8 +593,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
             Assert.That(color.r + color.g + color.b, Is.Zero);
         });
 
-        internal sealed class TapOutsideModalPresenter : TestScreenPresenter { }
-        internal sealed class TapOutsideDimPresenter : TestScreenPresenter { }
+        internal sealed class TapOutsideModalViewModel : TestScreenViewModel { }
+        internal sealed class TapOutsideDimViewModel : TestScreenViewModel { }
 
         #endregion
 
@@ -607,7 +607,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
             try
             {
-                await this.nav.PushAsync<FailingPresenter>();
+                await this.nav.PushAsync<FailingScreenViewModel>();
             }
             catch (InvalidOperationException)
             {
@@ -627,7 +627,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
             try
             {
-                await this.nav.PushAsync<TestScreenPresenter>();
+                await this.nav.PushAsync<TestScreenViewModel>();
             }
             catch (KeyNotFoundException)
             {
@@ -640,11 +640,11 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator AFailedPushDoesNotDisturbAnExistingScreen() => UniTask.ToCoroutine(async () =>
         {
-            var first = await this.nav.PushAsync<TestScreenPresenter>();
+            var first = await this.nav.PushAsync<TestScreenViewModel>();
 
             try
             {
-                await this.nav.PushAsync<FailingPresenter>();
+                await this.nav.PushAsync<FailingScreenViewModel>();
             }
             catch (InvalidOperationException)
             {
@@ -671,8 +671,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator BackPopsWhenThereIsSomethingUnderneath() => UniTask.ToCoroutine(async () =>
         {
-            var first = await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            var first = await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
             var handled = this.nav.HandleBack();
             await UniTask.DelayFrame(2);
@@ -687,7 +687,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // The default exists so the platform's own Back still runs. On Android, reporting
             // handled here is the app silently ceasing to exit.
-            await this.nav.PushAsync<TestScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
 
             Assert.That(this.nav.RootBackPolicy, Is.EqualTo(RootBackPolicy.NotHandled));
             Assert.That(this.nav.HandleBack(), Is.False);
@@ -697,7 +697,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator BackAtTheRootCanConsume() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
             this.nav.RootBackPolicy = RootBackPolicy.Consume;
 
             Assert.That(this.nav.HandleBack(), Is.True);
@@ -707,7 +707,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator BackAtTheRootCanRaise() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
             this.nav.RootBackPolicy = RootBackPolicy.Raise;
 
             var raised = 0;
@@ -734,8 +734,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator TheTopScreenGetsFirstRefusalOnBack() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
-            var top = await this.nav.PushAsync<SecondScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            var top = await this.nav.PushAsync<SecondScreenViewModel>();
             top.ConsumeBack = true;
 
             var handled = this.nav.HandleBack();
@@ -754,14 +754,14 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // A throw halfway leaves the stack, the scope and the layer in a state nobody
             // designed. One leaked handler beats a half-torn-down stack.
-            this.registry.Register(typeof(BadTeardownPresenter), typeof(TestScreenView), ScreenKey);
-            this.scopes.Bind<BadTeardownPresenter>(() => new BadTeardownPresenter());
+            this.registry.Register(typeof(BadTeardownViewModel), typeof(TestScreenView), ScreenKey);
+            this.scopes.Bind<BadTeardownViewModel>(() => new BadTeardownViewModel());
 
             LogAssert.ignoreFailingMessages = true;
 
             try
             {
-                await this.nav.PushAsync<BadTeardownPresenter>();
+                await this.nav.PushAsync<BadTeardownViewModel>();
 
                 await this.nav.PopAsync();
 
@@ -780,8 +780,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // Continuing past a failure is right; doing it invisibly is not. The count is what
             // makes "teardown swallowed something" observable instead of silent.
-            this.registry.Register(typeof(BadTeardownPresenter), typeof(TestScreenView), ScreenKey);
-            this.scopes.Bind<BadTeardownPresenter>(() => new BadTeardownPresenter());
+            this.registry.Register(typeof(BadTeardownViewModel), typeof(TestScreenView), ScreenKey);
+            this.scopes.Bind<BadTeardownViewModel>(() => new BadTeardownViewModel());
 
             LogAssert.ignoreFailingMessages = true;
 
@@ -789,7 +789,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
             {
                 Assert.That(this.nav.TeardownFailureCount, Is.Zero, "precondition");
 
-                await this.nav.PushAsync<BadTeardownPresenter>();
+                await this.nav.PushAsync<BadTeardownViewModel>();
                 await this.nav.PopAsync();
 
                 Assert.That(this.nav.TeardownFailureCount, Is.EqualTo(1));
@@ -805,15 +805,15 @@ namespace Cuvara.UIToolkit.Flow.Tests
         {
             // The reason teardown must not propagate: an exception on the way out would abandon
             // every screen after it in the loop.
-            this.registry.Register(typeof(BadTeardownPresenter), typeof(TestScreenView), ScreenKey);
-            this.scopes.Bind<BadTeardownPresenter>(() => new BadTeardownPresenter());
+            this.registry.Register(typeof(BadTeardownViewModel), typeof(TestScreenView), ScreenKey);
+            this.scopes.Bind<BadTeardownViewModel>(() => new BadTeardownViewModel());
 
             LogAssert.ignoreFailingMessages = true;
 
             try
             {
-                await this.nav.PushAsync<TestScreenPresenter>();
-                await this.nav.PushAsync<BadTeardownPresenter>();
+                await this.nav.PushAsync<TestScreenViewModel>();
+                await this.nav.PushAsync<BadTeardownViewModel>();
 
                 this.nav.Dispose();
 
@@ -829,8 +829,8 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator DisposingTheNavigatorReleasesEveryScope() => UniTask.ToCoroutine(async () =>
         {
-            await this.nav.PushAsync<TestScreenPresenter>();
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
             this.nav.Dispose();
 
@@ -845,7 +845,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
 
             try
             {
-                await this.nav.PushAsync<TestScreenPresenter>();
+                await this.nav.PushAsync<TestScreenViewModel>();
                 Assert.Fail("expected ObjectDisposedException");
             }
             catch (ObjectDisposedException)
@@ -871,15 +871,15 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator StateOfReportsAScreenOnTheStack() => UniTask.ToCoroutine(async () =>
         {
-            Assert.That(this.nav.StateOf<TestScreenPresenter>(), Is.Null, "not on the stack");
+            Assert.That(this.nav.StateOf<TestScreenViewModel>(), Is.Null, "not on the stack");
 
-            await this.nav.PushAsync<TestScreenPresenter>();
+            await this.nav.PushAsync<TestScreenViewModel>();
 
-            Assert.That(this.nav.StateOf<TestScreenPresenter>(), Is.EqualTo(ScreenLifecycleState.Active));
+            Assert.That(this.nav.StateOf<TestScreenViewModel>(), Is.EqualTo(ScreenLifecycleState.Active));
 
-            await this.nav.PushAsync<SecondScreenPresenter>();
+            await this.nav.PushAsync<SecondScreenViewModel>();
 
-            Assert.That(this.nav.StateOf<TestScreenPresenter>(), Is.EqualTo(ScreenLifecycleState.Suspended));
+            Assert.That(this.nav.StateOf<TestScreenViewModel>(), Is.EqualTo(ScreenLifecycleState.Suspended));
         });
 
         [Test]
@@ -888,7 +888,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
             // Two registrations mean two asset keys for one screen, and which wins would depend
             // on registration order.
             Assert.Throws<InvalidOperationException>(() =>
-                this.registry.Register(typeof(TestScreenPresenter), typeof(TestScreenView), "other"));
+                this.registry.Register(typeof(TestScreenViewModel), typeof(TestScreenView), "other"));
         }
 
         #endregion
@@ -898,11 +898,11 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator Retain_PopDoesNotDisposeTheScope() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(RetainedPresenter), typeof(TestScreenView), ScreenKey,
+            this.registry.Register(typeof(RetainedScreenViewModel), typeof(TestScreenView), ScreenKey,
                 ScreenOptions.Retain);
-            this.scopes.Bind<RetainedPresenter>(() => new RetainedPresenter());
+            this.scopes.Bind<RetainedScreenViewModel>(() => new RetainedScreenViewModel());
 
-            await this.nav.PushAsync<RetainedPresenter>();
+            await this.nav.PushAsync<RetainedScreenViewModel>();
             await this.nav.PopAsync();
 
             Assert.That(this.scopes.Disposed, Is.Zero, "a retained screen's scope must survive pop");
@@ -912,42 +912,42 @@ namespace Cuvara.UIToolkit.Flow.Tests
         [UnityTest]
         public IEnumerator Retain_SecondPushReusesTheInstance() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(RetainedPresenter), typeof(TestScreenView), ScreenKey,
+            this.registry.Register(typeof(RetainedScreenViewModel), typeof(TestScreenView), ScreenKey,
                 ScreenOptions.Retain);
-            var instance = new RetainedPresenter();
-            this.scopes.Bind<RetainedPresenter>(() => instance);
+            var instance = new RetainedScreenViewModel();
+            this.scopes.Bind<RetainedScreenViewModel>(() => instance);
 
-            var first = await this.nav.PushAsync<RetainedPresenter>();
+            var first = await this.nav.PushAsync<RetainedScreenViewModel>();
             await this.nav.PopAsync();
-            var second = await this.nav.PushAsync<RetainedPresenter>();
+            var second = await this.nav.PushAsync<RetainedScreenViewModel>();
 
             Assert.That(second, Is.SameAs(first), "the retained instance must be reused");
         });
 
         [UnityTest]
-        public IEnumerator Retain_OnBindAsyncReRunsOnEachPush() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Retain_OnInitializeAsyncReRunsOnEachPush() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(RetainedPresenter), typeof(TestScreenView), ScreenKey,
+            this.registry.Register(typeof(RetainedScreenViewModel), typeof(TestScreenView), ScreenKey,
                 ScreenOptions.Retain);
-            this.scopes.Bind<RetainedPresenter>(() => new RetainedPresenter());
+            this.scopes.Bind<RetainedScreenViewModel>(() => new RetainedScreenViewModel());
 
-            var presenter = await this.nav.PushAsync<RetainedPresenter>();
-            Assert.That(presenter.BindCount, Is.EqualTo(1));
+            var screen = await this.nav.PushAsync<RetainedScreenViewModel>();
+            Assert.That(screen.BindCount, Is.EqualTo(1));
 
             await this.nav.PopAsync();
-            await this.nav.PushAsync<RetainedPresenter>();
+            await this.nav.PushAsync<RetainedScreenViewModel>();
 
-            Assert.That(presenter.BindCount, Is.EqualTo(2), "OnBindAsync must re-run on every push");
+            Assert.That(screen.BindCount, Is.EqualTo(2), "OnInitializeAsync must re-run on every push");
         });
 
         [UnityTest]
         public IEnumerator Retain_DisposeReleasesRetainedEntries() => UniTask.ToCoroutine(async () =>
         {
-            this.registry.Register(typeof(RetainedPresenter), typeof(TestScreenView), ScreenKey,
+            this.registry.Register(typeof(RetainedScreenViewModel), typeof(TestScreenView), ScreenKey,
                 ScreenOptions.Retain);
-            this.scopes.Bind<RetainedPresenter>(() => new RetainedPresenter());
+            this.scopes.Bind<RetainedScreenViewModel>(() => new RetainedScreenViewModel());
 
-            await this.nav.PushAsync<RetainedPresenter>();
+            await this.nav.PushAsync<RetainedScreenViewModel>();
             await this.nav.PopAsync();
 
             this.nav.Dispose();
@@ -955,7 +955,7 @@ namespace Cuvara.UIToolkit.Flow.Tests
             Assert.That(this.scopes.Disposed, Is.EqualTo(1), "navigator dispose must release retained scopes");
         });
 
-        internal sealed class RetainedPresenter : TestScreenPresenter { }
+        internal sealed class RetainedScreenViewModel : TestScreenViewModel { }
 
         #endregion
 

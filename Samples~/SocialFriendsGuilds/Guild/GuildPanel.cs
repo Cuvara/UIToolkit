@@ -1,285 +1,151 @@
 namespace Cuvara.UIToolkit.Samples.SocialFriendsGuilds
 {
-    using System;
-    using System.Globalization;
-    using System.Threading;
-    using Cuvara.UIToolkit.Flow;
-    using Cuvara.UIToolkit.Managers;
-    using Cysharp.Threading.Tasks;
+    using Cuvara.UIToolkit.View;
+    using Cuvara.UIToolkit.ViewModel;
+    using UnityEngine;
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// The guild tab: members with role badges, an invite field, role-gated Promote / Demote / Kick buttons and Leave.
+    /// The guild tab view: members with role badges, an invite field and Leave. It binds to
+    /// <see cref="GuildPanelViewModel"/> and shows a row button only while the row's command can execute.
     /// </summary>
-    /// <remarks>
-    /// <para>Buttons are shown only when <see cref="GuildPermissions.Permitted"/> allows the action for the local role
-    /// and the row's role, and never on your own row. This is a convenience: the server checks every request again
-    /// and its error comes back as a toast.</para>
-    ///
-    /// <para>The "Play as" row is sample-only. It rebuilds the fake guild with you in another role, so a viewer can
-    /// watch the buttons change.</para>
-    /// </remarks>
-    public sealed class GuildPanel : ISocialPanel
+    public sealed class GuildPanelView : BaseBindableView<GuildPanelViewModel>
     {
+        /// <summary>The key of the panel's UXML under <c>Resources</c>.</summary>
         public const string Key = "SocialFriendsGuilds/Guild/GuildPanel";
 
         private const string HiddenClass = "cuvara-social-guild-hidden";
         private const string PlayActiveClass = "cuvara-social-guild-play--active";
 
-        private readonly IGuildSource source;
-        private readonly IGuildSampleControls controls;
-        private readonly ISocialToasts toasts;
-        private readonly RootUIDocument document;
+        private readonly VisualElement body;
+        private readonly VisualElement empty;
+        private readonly Label nameLabel;
+        private readonly Label countLabel;
+        private readonly VisualElement inviteRow;
+        private readonly TextField inviteField;
+        private readonly Button inviteButton;
+        private readonly VisualElement memberList;
+        private readonly Button leaveButton;
+        private readonly Button rejoinButton;
+        private readonly Button playLeader;
+        private readonly Button playOfficer;
+        private readonly Button playMember;
 
-        private ScreenSubscriptions subs;
-        private CancellationTokenSource cts;
-        private GuildSnapshot current;
-        private bool busy;
-        private int refreshVersion;
+        private ViewBindings rowBindings;
 
-        private VisualElement body;
-        private VisualElement empty;
-        private Label nameLabel;
-        private Label countLabel;
-        private VisualElement inviteRow;
-        private TextField inviteField;
-        private Button inviteButton;
-        private VisualElement memberList;
-        private Button leaveButton;
-        private Button rejoinButton;
-        private readonly Button[] playButtons = new Button[3];
-
-        public GuildPanel(IGuildSource source, IGuildSampleControls controls, ISocialToasts toasts, RootUIDocument document)
+        public GuildPanelView(VisualTreeAsset asset) : base(asset)
         {
-            this.source = source ?? throw new ArgumentNullException(nameof(source));
-            this.controls = controls ?? throw new ArgumentNullException(nameof(controls));
-            this.toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
-            this.document = document ?? throw new ArgumentNullException(nameof(document));
+            this.body = this.Root.Q<VisualElement>("guild-body");
+            this.empty = this.Root.Q<VisualElement>("guild-empty");
+            this.nameLabel = this.Root.Q<Label>("guild-name");
+            this.countLabel = this.Root.Q<Label>("guild-count");
+            this.inviteRow = this.Root.Q<VisualElement>("invite-row");
+            this.inviteField = this.Root.Q<TextField>("invite-field");
+            this.inviteButton = this.Root.Q<Button>("btn-invite");
+            this.memberList = this.Root.Q<VisualElement>("member-list");
+            this.leaveButton = this.Root.Q<Button>("btn-leave");
+            this.rejoinButton = this.Root.Q<Button>("btn-rejoin");
+            this.playLeader = this.Root.Q<Button>("play-leader");
+            this.playOfficer = this.Root.Q<Button>("play-officer");
+            this.playMember = this.Root.Q<Button>("play-member");
+
+            // Enter in the field behaves like Invite. The element lives as long as this view.
+            this.inviteField.RegisterCallback<KeyDownEvent>(this.OnInviteKey, TrickleDown.TrickleDown);
         }
 
-        public string Title => "Guild";
-        public int Order => 1;
-        public SocialPanelSlot Slot => SocialPanelSlot.Tab;
-        public string UxmlKey => Key;
-
-        public void Attach(VisualElement root)
+        protected override void OnBind(GuildPanelViewModel vm, ViewBindings b)
         {
-            this.Dispose();
+            b.ClassToggle(this.body, HiddenClass, vm, nameof(GuildPanelViewModel.InGuild), () => !vm.InGuild);
+            b.ClassToggle(this.empty, HiddenClass, vm, nameof(GuildPanelViewModel.InGuild), () => vm.InGuild);
+            b.Text(this.nameLabel, nameof(GuildPanelViewModel.GuildName));
+            b.Text(this.countLabel, nameof(GuildPanelViewModel.CountText));
 
-            this.subs = new ScreenSubscriptions();
-            this.cts = new CancellationTokenSource();
+            b.ClassToggle(this.inviteRow, HiddenClass, vm, nameof(GuildPanelViewModel.CanInvite), () => !vm.CanInvite);
+            b.Value(this.inviteField, nameof(GuildPanelViewModel.InviteName));
+            b.Command(this.inviteButton, vm.Invite);
+            b.Command(this.leaveButton, vm.Leave);
+            b.Command(this.rejoinButton, vm.Rejoin);
 
-            this.body = root.Q<VisualElement>("guild-body");
-            this.empty = root.Q<VisualElement>("guild-empty");
-            this.nameLabel = root.Q<Label>("guild-name");
-            this.countLabel = root.Q<Label>("guild-count");
-            this.inviteRow = root.Q<VisualElement>("invite-row");
-            this.inviteField = root.Q<TextField>("invite-field");
-            this.inviteButton = root.Q<Button>("btn-invite");
-            this.memberList = root.Q<VisualElement>("member-list");
-            this.leaveButton = root.Q<Button>("btn-leave");
-            this.rejoinButton = root.Q<Button>("btn-rejoin");
-            this.playButtons[(int)GuildRole.Leader] = root.Q<Button>("play-leader");
-            this.playButtons[(int)GuildRole.Officer] = root.Q<Button>("play-officer");
-            this.playButtons[(int)GuildRole.Member] = root.Q<Button>("play-member");
+            b.Command(this.playLeader, vm.PlayAsLeader);
+            b.Command(this.playOfficer, vm.PlayAsOfficer);
+            b.Command(this.playMember, vm.PlayAsMember);
+            b.ClassToggle(this.playLeader, PlayActiveClass, vm, nameof(GuildPanelViewModel.IsLeaderRole), () => vm.IsLeaderRole);
+            b.ClassToggle(this.playOfficer, PlayActiveClass, vm, nameof(GuildPanelViewModel.IsOfficerRole), () => vm.IsOfficerRole);
+            b.ClassToggle(this.playMember, PlayActiveClass, vm, nameof(GuildPanelViewModel.IsMemberRole), () => vm.IsMemberRole);
 
-            this.subs.Clicked(this.inviteButton, this.InviteFromField);
-            this.subs.On<KeyDownEvent>(this.inviteField, this.OnInviteKey, TrickleDown.TrickleDown);
-            this.subs.Clicked(this.leaveButton, () => this.LeaveAsync().Forget());
-            this.subs.Clicked(this.rejoinButton, this.controls.Reset);
-            foreach (var role in new[] { GuildRole.Leader, GuildRole.Officer, GuildRole.Member })
-            {
-                var captured = role;
-                this.subs.Clicked(this.playButtons[(int)captured], () => this.controls.PlayAs(captured));
-            }
-
-            this.source.Changed += this.OnChanged;
-            this.subs.AddAction(() => this.source.Changed -= this.OnChanged);
-
-            this.RefreshAsync().Forget();
+            b.Observe(vm, nameof(GuildPanelViewModel.Members), () => this.RebuildMembers(vm));
         }
 
-        public void Dispose()
+        protected override void OnUnbind(GuildPanelViewModel vm)
         {
-            this.subs?.Dispose();
-            this.subs = null;
-
-            if (this.cts != null)
-            {
-                this.cts.Cancel();
-                this.cts.Dispose();
-                this.cts = null;
-            }
-
-            this.busy = false;
+            this.ReleaseRows();
         }
 
-        #region Refresh and render
-
-        private void OnChanged() => this.RefreshAsync().Forget();
-
-        private async UniTaskVoid RefreshAsync()
+        private void OnInviteKey(KeyDownEvent evt)
         {
-            var ct = this.cts?.Token ?? CancellationToken.None;
-            var version = ++this.refreshVersion;
+            if (evt.keyCode != KeyCode.Return && evt.keyCode != KeyCode.KeypadEnter) return;
 
-            var snapshot = await this.source.GetAsync();
-
-            // A newer refresh or a dispose overtook this one.
-            if (ct.IsCancellationRequested || version != this.refreshVersion) return;
-
-            this.current = snapshot;
-            this.Render(snapshot);
+            evt.StopPropagation();
+            this.ViewModel?.Invite.Execute();
         }
 
-        private void Render(GuildSnapshot snapshot)
+        private void ReleaseRows()
         {
-            this.body.EnableInClassList(HiddenClass, !snapshot.InGuild);
-            this.empty.EnableInClassList(HiddenClass, snapshot.InGuild);
+            this.rowBindings?.Dispose();
+            this.rowBindings = null;
+        }
 
-            for (var i = 0; i < this.playButtons.Length; ++i)
-                this.playButtons[i].EnableInClassList(PlayActiveClass, snapshot.InGuild && i == (int)snapshot.LocalRole);
-
+        private void RebuildMembers(GuildPanelViewModel vm)
+        {
+            this.ReleaseRows();
+            this.rowBindings = new ViewBindings();
             this.memberList.Clear();
-            if (!snapshot.InGuild) return;
 
-            this.nameLabel.text = snapshot.Name;
-            this.countLabel.text = string.Format(CultureInfo.InvariantCulture, "{0}/{1} members", snapshot.Members.Count, snapshot.MemberLimit);
-
-            var canInvite = GuildPermissions.Permitted(GuildAction.Invite, snapshot.LocalRole, GuildRole.Member);
-            this.inviteRow.EnableInClassList(HiddenClass, !canInvite);
-            this.leaveButton.SetEnabled(GuildPermissions.Permitted(GuildAction.Leave, snapshot.LocalRole, snapshot.LocalRole));
-
-            for (var i = 0; i < snapshot.Members.Count; ++i)
-                this.memberList.Add(this.BuildRow(snapshot, snapshot.Members[i], i));
+            for (var i = 0; i < vm.Members.Count; ++i) this.memberList.Add(this.BuildRow(vm.Members[i]));
         }
 
-        private VisualElement BuildRow(GuildSnapshot snapshot, GuildMember member, int index)
+        private VisualElement BuildRow(GuildMemberViewModel member)
         {
-            var isYou = member.UserId == snapshot.LocalUserId;
-
             var row = new VisualElement();
             row.AddToClassList("cuvara-social-guild-row");
-            row.EnableInClassList("cuvara-social-guild-row--alt", index % 2 == 1);
-            row.EnableInClassList("cuvara-social-guild-row--you", isYou);
+            row.EnableInClassList("cuvara-social-guild-row--alt", member.IsAlternate);
+            row.EnableInClassList("cuvara-social-guild-row--you", member.IsYou);
 
-            var name = new Label(isYou ? member.Name + " (you)" : member.Name);
+            var name = new Label(member.DisplayName);
             name.AddToClassList("cuvara-social-guild-member-name");
             row.Add(name);
 
-            var badge = new Label(RoleText(member.Role));
+            var badge = new Label(member.RoleText);
             badge.AddToClassList("cuvara-social-guild-role");
-            badge.AddToClassList("cuvara-social-guild-role--" + RoleText(member.Role).ToLowerInvariant());
+            badge.AddToClassList("cuvara-social-guild-role--" + member.RoleText.ToLowerInvariant());
             row.Add(badge);
 
             var actions = new VisualElement();
             actions.AddToClassList("cuvara-social-guild-actions");
             row.Add(actions);
 
-            // Never offered on your own row: the server refuses a self target.
-            if (!isYou)
+            // A button exists only while its command can execute, which is the permission matrix.
+            if (member.Promote.CanExecute)
             {
-                if (GuildPermissions.Permitted(GuildAction.Promote, snapshot.LocalRole, member.Role))
-                {
-                    var promote = this.ActionButton(actions, "Promote", false, () => this.RunAsync(() => this.source.PromoteAsync(member.UserId), this.PromoteText(member)).Forget());
-                    promote.name = "btn-promote";
-                    if (member.Role == GuildRole.Officer) promote.tooltip = "Make " + member.Name + " a leader.";
-                }
-
-                if (GuildPermissions.Permitted(GuildAction.Demote, snapshot.LocalRole, member.Role))
-                    this.ActionButton(actions, "Demote", false, () => this.RunAsync(() => this.source.DemoteAsync(member.UserId), member.Name + " is now a member.").Forget()).name = "btn-demote";
-
-                if (GuildPermissions.Permitted(GuildAction.Kick, snapshot.LocalRole, member.Role))
-                    this.ActionButton(actions, "Kick", true, () => this.RunAsync(() => this.source.KickAsync(member.UserId), member.Name + " was kicked.").Forget()).name = "btn-kick";
+                var promote = this.ActionButton(actions, "Promote", false, member.Promote);
+                promote.name = "btn-promote";
+                if (member.PromoteTooltip.Length > 0) promote.tooltip = member.PromoteTooltip;
             }
+
+            if (member.Demote.CanExecute) this.ActionButton(actions, "Demote", false, member.Demote).name = "btn-demote";
+            if (member.Kick.CanExecute) this.ActionButton(actions, "Kick", true, member.Kick).name = "btn-kick";
 
             return row;
         }
 
-        private Button ActionButton(VisualElement parent, string text, bool danger, Action onClick)
+        private Button ActionButton(VisualElement parent, string text, bool danger, IUICommand command)
         {
-            // The row is rebuilt on every render, so the handler dies with the button.
-            var button = new Button(onClick) { text = text };
+            var button = new Button { text = text };
             button.AddToClassList("cuvara-social-guild-action");
             button.EnableInClassList("cuvara-social-guild-action--danger", danger);
+            this.rowBindings.Command(button, command);
             parent.Add(button);
             return button;
         }
-
-        private string PromoteText(GuildMember member) =>
-            member.Role == GuildRole.Officer
-                ? member.Name + " is now a leader."
-                : member.Name + " is now an officer.";
-
-        private static string RoleText(GuildRole role)
-        {
-            switch (role)
-            {
-                case GuildRole.Leader: return "Leader";
-                case GuildRole.Officer: return "Officer";
-                default: return "Member";
-            }
-        }
-
-        #endregion
-
-        #region Actions
-
-        private void OnInviteKey(KeyDownEvent evt)
-        {
-            if (evt.keyCode != UnityEngine.KeyCode.Return && evt.keyCode != UnityEngine.KeyCode.KeypadEnter) return;
-
-            evt.StopPropagation();
-            this.InviteFromField();
-        }
-
-        private void InviteFromField()
-        {
-            var userId = (this.inviteField.value ?? string.Empty).Trim();
-            this.RunAsync(() => this.source.InviteAsync(userId), "Invited " + userId + ".", () => this.inviteField.SetValueWithoutNotify(string.Empty)).Forget();
-        }
-
-        private async UniTaskVoid LeaveAsync()
-        {
-            if (this.busy || this.current == null || this.cts == null) return;
-
-            var ct = this.cts.Token;
-            var confirmed = await ConfirmDialog.ShowAsync(
-                this.document.RootUIOverlayElement,
-                "Leave " + this.current.Name + "?",
-                "Leave",
-                "Stay",
-                ct);
-
-            if (ct.IsCancellationRequested || !confirmed) return;
-
-            await this.RunAsync(() => this.source.LeaveAsync(), "You left the guild.");
-        }
-
-        private async UniTask RunAsync(Func<UniTask<GuildResult>> operation, string successText, Action onSuccess = null)
-        {
-            if (this.busy || this.cts == null) return;
-
-            var ct = this.cts.Token;
-            this.busy = true;
-            try
-            {
-                var result = await operation();
-                if (ct.IsCancellationRequested) return;
-
-                if (!result.Success) this.toasts.Show(result.Error);
-                else
-                {
-                    onSuccess?.Invoke();
-                    this.toasts.Show(successText);
-                }
-            }
-            finally
-            {
-                if (!ct.IsCancellationRequested) this.busy = false;
-            }
-        }
-
-        #endregion
     }
 }

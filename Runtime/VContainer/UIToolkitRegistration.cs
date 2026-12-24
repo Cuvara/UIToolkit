@@ -24,10 +24,10 @@ namespace Cuvara.UIToolkit.VContainer
     /// reference from creeping into the view layer, where it does not belong.</para>
     ///
     /// <para>A screen's lifetime is a child scope. Create one when the screen opens with
-    /// <c>IObjectResolver.CreateScope</c>, register the view, the presenter as an entry point
+    /// <c>IObjectResolver.CreateScope</c>, register the view, the ViewModel as an entry point
     /// (<c>IStartable</c>/<c>IDisposable</c>) and any screen-scoped services in it, and
     /// dispose the scope when the screen closes. One <c>Dispose()</c> then unsubscribes the
-    /// presenter's handlers, releases screen-scoped services and tears down the view together,
+    /// ViewModel's handlers, releases screen-scoped services and tears down the view together,
     /// rather than leaving each of those to be remembered separately — which is where UI leaks
     /// come from.</para>
     /// </remarks>

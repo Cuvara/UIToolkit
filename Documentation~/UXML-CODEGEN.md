@@ -93,7 +93,7 @@ namespace Game.UI
 }
 ```
 
-Any base — `BaseUIToolkitView`, an item presenter's view, or nothing at all — works the
+Any base — `BaseBindableView<TViewModel>`, `BaseUIToolkitView`, a list row view, or nothing at all — works the
 same way; the generated half only ever adds properties and `AssignQueries`.
 
 ### 4. Auto-regen on save — the opt-in gate
@@ -208,7 +208,7 @@ Consequences:
 | Drift CLI | `Tools~/UxmlCodegenCli/` — compiles `Editor/Codegen/Core/` with plain `dotnet`; the same CLI's `validate` verb checks Figma import folders (`FIGMA-VALIDATION.md`) |
 | Generator tests (string fixtures, also run under plain `dotnet`) | `Tests/Editor/UxmlBindingGeneratorTests.cs` |
 | `Require` + generated-class tests | `Tests/Runtime/RequireQueryTests.cs`, `Tests/Runtime/GeneratedConfirmPopupTests.cs` |
-| Enrolled examples (run the drift check over the package root) | `Tests/Runtime/ConfirmPopup.uxml` + `Tests/Runtime/Generated/ConfirmPopup.uxml.g.cs`; `Samples~/EcsHud/VitalsView.uxml` + its `Generated/VitalsView.uxml.g.cs` (the partial-view half of the hybrid data-binding sample — see `HYBRID-DATA-BINDING.md`) |
+| Enrolled examples (run the drift check over the package root) | `Tests/Runtime/ConfirmPopup.uxml` + `Tests/Runtime/Generated/ConfirmPopup.uxml.g.cs`; `Samples~/EcsHud/VitalsView.uxml` + its `Generated/VitalsView.uxml.g.cs` (the partial-view half of the ECS HUD sample — see `MVVM.md`) |
 
 The core stays Unity-free so the CLI can compile it — a `UnityEngine` using anywhere under
 `Editor/Codegen/Core/` breaks the CLI build, which is the enforcement. The package CI builds

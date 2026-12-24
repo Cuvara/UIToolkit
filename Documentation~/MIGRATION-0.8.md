@@ -99,7 +99,7 @@ the root you want themed. The built-in components still style themselves through
 sheet copy, so turning the field off does not leave them unstyled.
 
 **Dependency injection.** `RegisterUIToolkit()` now registers `ICuvaraThemeService` as a
-singleton that resolves to `RootUIDocument.Theme`. A presenter can inject it to switch modes
+singleton that resolves to `RootUIDocument.Theme`. A screen ViewModel can inject it to switch modes
 with `SetModeSheet`. The interface is new in 0.8.0, so a 0.7.2 project cannot already register
 it.
 

@@ -37,6 +37,7 @@ namespace Cuvara.UIToolkit.Samples.FigmaImport
 
         private VisualElement toolbar;
         private Button        modeButton;
+        private IDisposable   modeTracking;
 
         public FigmaImportSampleBootstrap(
             IScreenNavigator       navigator,
@@ -69,7 +70,14 @@ namespace Cuvara.UIToolkit.Samples.FigmaImport
 
             this.BuildToolbar();
 
-            await this.navigator.PushAsync<ShopCardPresenter, ShopCardModel>(new ShopCardModel());
+            await this.navigator.PushAsync<ShopCardViewModel, ShopCardModel>(new ShopCardModel());
+
+            // The imported UXML links light.uss itself; keep this screen on the active mode. A
+            // ViewModel never sees its view, so the host does it, through the navigator's top
+            // screen. ShopCard is this sample's only screen, so tracking it until the sample
+            // ends is its whole lifetime; a game with several imported screens would track each
+            // one where it opens it, and dispose the subscription when it closes.
+            this.modeTracking = this.modes.Track(this.navigator.Top.View.Root);
         }
 
         private void BuildToolbar()
@@ -102,6 +110,7 @@ namespace Cuvara.UIToolkit.Samples.FigmaImport
 
         public void Dispose()
         {
+            this.modeTracking?.Dispose();
             this.toolbar?.RemoveFromHierarchy();
         }
     }

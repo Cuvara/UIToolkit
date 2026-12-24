@@ -10,7 +10,7 @@ namespace Cuvara.UIToolkit.Editor
 
     /// <summary>
     /// An Editor window that scaffolds a new screen, popup or collection item — the UXML,
-    /// the USS, the C# (view interface + view + presenter), and a test skeleton — in one
+    /// the USS, the C# (ViewModel + bound view), and a test skeleton — in one
     /// click, emitting code that matches the package's own API rather than the frozen
     /// GameFoundation wizard's.
     /// </summary>

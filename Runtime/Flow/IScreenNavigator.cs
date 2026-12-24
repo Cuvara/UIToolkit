@@ -52,7 +52,7 @@ namespace Cuvara.UIToolkit.Flow
         int Depth { get; }
 
         /// <summary>The screen on top, or null when the stack is empty.</summary>
-        IUIToolkitScreenPresenter Top { get; }
+        IUIToolkitScreen Top { get; }
 
         /// <summary>Whether an operation is in flight. A push or pop started now would queue behind it.</summary>
         bool IsBusy { get; }
@@ -64,22 +64,22 @@ namespace Cuvara.UIToolkit.Flow
         event Action RootBackRequested;
 
         /// <summary>Raised after a screen becomes the top and is interactive.</summary>
-        event Action<IUIToolkitScreenPresenter> ScreenActivated;
+        event Action<IUIToolkitScreen> ScreenActivated;
 
         /// <summary>Raised after a screen stops being the top.</summary>
-        event Action<IUIToolkitScreenPresenter> ScreenDeactivated;
+        event Action<IUIToolkitScreen> ScreenDeactivated;
 
         /// <summary>Opens a screen on top of the stack, suspending what it covers.</summary>
-        UniTask<TPresenter> PushAsync<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter;
+        UniTask<TScreen> PushAsync<TScreen>() where TScreen : class, IUIToolkitScreen;
 
         /// <summary>Opens a screen with a model.</summary>
-        UniTask<TPresenter> PushAsync<TPresenter, TModel>(TModel model) where TPresenter : class, IUIToolkitScreenPresenter<TModel>;
+        UniTask<TScreen> PushAsync<TScreen, TModel>(TModel model) where TScreen : class, IUIToolkitScreen<TModel>;
 
         /// <summary>Closes the top screen, then opens this one. What is below is never resumed, so it does not flash.</summary>
-        UniTask<TPresenter> ReplaceAsync<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter;
+        UniTask<TScreen> ReplaceAsync<TScreen>() where TScreen : class, IUIToolkitScreen;
 
-        /// <inheritdoc cref="ReplaceAsync{TPresenter}"/>
-        UniTask<TPresenter> ReplaceAsync<TPresenter, TModel>(TModel model) where TPresenter : class, IUIToolkitScreenPresenter<TModel>;
+        /// <inheritdoc cref="ReplaceAsync{TScreen}"/>
+        UniTask<TScreen> ReplaceAsync<TScreen, TModel>(TModel model) where TScreen : class, IUIToolkitScreen<TModel>;
 
         /// <summary>Closes and disposes the top screen, resuming the one beneath.</summary>
         UniTask PopAsync();
@@ -91,7 +91,7 @@ namespace Cuvara.UIToolkit.Flow
         UniTask PopAllAsync();
 
         /// <summary>Where a given screen is in its lifecycle, or null if it is not on the stack.</summary>
-        ScreenLifecycleState? StateOf<TPresenter>() where TPresenter : class, IUIToolkitScreenPresenter;
+        ScreenLifecycleState? StateOf<TScreen>() where TScreen : class, IUIToolkitScreen;
 
         /// <summary>
         /// Runs one Back press. Returns true if the navigator acted on it.

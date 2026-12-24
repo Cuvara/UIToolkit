@@ -8,19 +8,19 @@ The API was built and tested in penpot-uitoolkit-bridge and copied here unchange
 name and the asset menu path (see [PENPOT-BRIDGE-MOVE.md](PENPOT-BRIDGE-MOVE.md) for the name mapping).
 
 
-Game-driven UI animation: a small, allocation-conscious API a presenter uses on the elements of its screen (for example the
+Game-driven UI animation: a small, allocation-conscious API a View uses on the elements of its screen (for example the
 fields of a generated UXML binding class or `Require<T>` results). No dependencies, no Editor references, no game rules. Everything is
 built with `UiMotion` and returns a `MotionClip` (a description; nothing runs until `.Play()`); `Play` returns a `MotionHandle`.
 
 ```csharp
 using Cuvara.UIToolkit.Motion;
 
-public sealed class MenuPresenter
+public sealed class MenuView
 {
     readonly MenuBindings m_Ui;                                                 // any typed binding of the screen's UXML
     MotionHandle m_Pulse;
 
-    public MenuPresenter(VisualElement root)
+    public MenuView(VisualElement root)
     {
         m_Ui = MenuBindings.Bind(root);
         m_Ui.GoButtonClicked += OnGo;

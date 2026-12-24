@@ -33,7 +33,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat
 
             builder.Register<SocialChatThemeSwitcher>(Lifetime.Singleton);
 
-            builder.RegisterScreen<SocialChatPresenter, SocialChatView>(SocialChatAssets.Screen);
+            builder.RegisterScreen<SocialChatViewModel, SocialChatView>(SocialChatAssets.Screen);
 
             builder.RegisterEntryPoint<SocialChatSampleEntry>();
         }
@@ -66,7 +66,7 @@ namespace Cuvara.UIToolkit.Samples.SocialChat
 
             this.themes.SetDark(false);
 
-            await this.navigator.PushAsync<SocialChatPresenter>();
+            await this.navigator.PushAsync<SocialChatViewModel>();
         }
     }
 }
