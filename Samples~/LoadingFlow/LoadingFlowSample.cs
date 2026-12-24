@@ -26,6 +26,10 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
     // Every screen is a ViewModel (BaseScreenViewModel / BasePopupViewModel) plus a bindable
     // view (BaseBindableView<TViewModel>). The ViewModel never touches its view; the view
     // declares its bindings once in OnBind and the navigator binds/unbinds it automatically.
+    //
+    // The ViewModels use the package source generator: an [ObservableProperty] field becomes a
+    // notifying [CreateProperty] property, a [UICommand] method becomes a get-only command property.
+    // Every ViewModel class is partial so the generator can add those members.
     // -------------------------------------------------------------------------------------
 
     #region Asset loader
@@ -45,43 +49,31 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Main screen — 5 buttons, lifecycle label, depth display
 
-    public sealed class MainScreenViewModel : BaseScreenViewModel
+    public sealed partial class MainScreenViewModel : BaseScreenViewModel
     {
-        private string lifecycleText = "State: Opening";
-        private string depthText = "Depth: -";
+        // Generated: LifecycleText, DepthText (notifying properties) and
+        // InfoCommand, ConfirmCommand, SettingsCommand, InventoryCommand, ReplaceCommand.
+        [ObservableProperty] private string lifecycleText = "State: Opening";
+        [ObservableProperty] private string depthText = "Depth: -";
 
-        public MainScreenViewModel()
-        {
-            this.InfoCommand = new UICommand(() => this.Nav.PushAsync<InfoPopupViewModel>().Forget());
-            // Model parameter — pass custom message to ConfirmPopup
-            this.ConfirmCommand = new UICommand(() =>
-                this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
-                    new ConfirmModel("Delete save data?", "This cannot be undone.")).Forget());
-            this.SettingsCommand = new UICommand(() => this.Nav.PushAsync<SettingsPopupViewModel>().Forget());
-            this.InventoryCommand = new UICommand(() => this.Nav.PushAsync<InventoryPopupViewModel>().Forget());
-            // Replace — swaps this screen for SecondScreen (no stack push)
-            this.ReplaceCommand = new UICommand(() => this.Nav.ReplaceAsync<SecondScreenViewModel>().Forget());
-        }
+        [UICommand]
+        private void Info() => this.Nav.PushAsync<InfoPopupViewModel>().Forget();
 
-        public UICommand InfoCommand { get; }
-        public UICommand ConfirmCommand { get; }
-        public UICommand SettingsCommand { get; }
-        public UICommand InventoryCommand { get; }
-        public UICommand ReplaceCommand { get; }
+        // Model parameter — pass custom message to ConfirmPopup
+        [UICommand]
+        private void Confirm() =>
+            this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
+                new ConfirmModel("Delete save data?", "This cannot be undone.")).Forget();
 
-        [CreateProperty]
-        public string LifecycleText
-        {
-            get => this.lifecycleText;
-            private set => this.Set(ref this.lifecycleText, value);
-        }
+        [UICommand]
+        private void Settings() => this.Nav.PushAsync<SettingsPopupViewModel>().Forget();
 
-        [CreateProperty]
-        public string DepthText
-        {
-            get => this.depthText;
-            private set => this.Set(ref this.depthText, value);
-        }
+        [UICommand]
+        private void Inventory() => this.Nav.PushAsync<InventoryPopupViewModel>().Forget();
+
+        // Replace — swaps this screen for SecondScreen (no stack push)
+        [UICommand]
+        private void Replace() => this.Nav.ReplaceAsync<SecondScreenViewModel>().Forget();
 
         protected override void OnActivate()
         {
@@ -139,49 +131,29 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Second screen — reached by Replace or Push, shows PopToRoot + lifecycle
 
-    public sealed class SecondScreenViewModel : BaseScreenViewModel
+    public sealed partial class SecondScreenViewModel : BaseScreenViewModel
     {
-        private string lifecycleText = "State: Opening";
-        private string stateText = "Opening...";
-        private string depthText = "Depth: -";
+        // Generated: LifecycleText, StateText, DepthText and
+        // PushCommand, ModalCommand, PopCommand, PopToRootCommand.
+        [ObservableProperty] private string lifecycleText = "State: Opening";
+        [ObservableProperty] private string stateText = "Opening...";
+        [ObservableProperty] private string depthText = "Depth: -";
 
-        public SecondScreenViewModel()
-        {
-            // Push another SecondScreen — builds a deep stack
-            this.PushCommand = new UICommand(() => this.Nav.PushAsync<SecondScreenViewModel>().Forget());
-            this.ModalCommand = new UICommand(() =>
-                this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
-                    new ConfirmModel("From Second Screen", "Modal pushed from the second screen.")).Forget());
-            this.PopCommand = new UICommand(() => this.Nav.PopAsync().Forget());
-            // PopToRoot — pops everything down to the first screen
-            this.PopToRootCommand = new UICommand(() => this.Nav.PopToRootAsync().Forget());
-        }
+        // Push another SecondScreen — builds a deep stack
+        [UICommand]
+        private void Push() => this.Nav.PushAsync<SecondScreenViewModel>().Forget();
 
-        public UICommand PushCommand { get; }
-        public UICommand ModalCommand { get; }
-        public UICommand PopCommand { get; }
-        public UICommand PopToRootCommand { get; }
+        [UICommand]
+        private void Modal() =>
+            this.Nav.PushAsync<ConfirmPopupViewModel, ConfirmModel>(
+                new ConfirmModel("From Second Screen", "Modal pushed from the second screen.")).Forget();
 
-        [CreateProperty]
-        public string LifecycleText
-        {
-            get => this.lifecycleText;
-            private set => this.Set(ref this.lifecycleText, value);
-        }
+        [UICommand]
+        private void Pop() => this.Nav.PopAsync().Forget();
 
-        [CreateProperty]
-        public string StateText
-        {
-            get => this.stateText;
-            private set => this.Set(ref this.stateText, value);
-        }
-
-        [CreateProperty]
-        public string DepthText
-        {
-            get => this.depthText;
-            private set => this.Set(ref this.depthText, value);
-        }
+        // PopToRoot — pops everything down to the first screen
+        [UICommand]
+        private void PopToRoot() => this.Nav.PopToRootAsync().Forget();
 
         // OnBackRequested override — custom per-screen back handling
         protected override bool OnBackRequested()
@@ -256,14 +228,13 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Info popup (modal, dims below)
 
-    public sealed class InfoPopupViewModel : BasePopupViewModel
+    public sealed partial class InfoPopupViewModel : BasePopupViewModel
     {
-        public InfoPopupViewModel()
-        {
-            this.CloseCommand = new UICommand(this.Close);
-        }
-
-        public UICommand CloseCommand { get; }
+        // Generated: CloseCommand. The base class already has a protected Close(), so the
+        // command method hides it with `new` and forwards to it; the generated command
+        // name stays CloseCommand.
+        [UICommand]
+        private new void Close() => base.Close();
     }
 
     public sealed class InfoPopupView : BaseBindableView<InfoPopupViewModel>
@@ -294,36 +265,20 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
     }
 
     // Model-parameterized popup — receives ConfirmModel via PushAsync<T, TModel>(model)
-    public sealed class ConfirmPopupViewModel : BasePopupViewModel<ConfirmModel>
+    public sealed partial class ConfirmPopupViewModel : BasePopupViewModel<ConfirmModel>
     {
-        private string title = string.Empty;
-        private string body = string.Empty;
+        // Generated: Title, Body, CancelCommand, OkCommand.
+        [ObservableProperty] private string title = string.Empty;
+        [ObservableProperty] private string body = string.Empty;
 
-        public ConfirmPopupViewModel()
+        [UICommand]
+        private void Cancel() => this.Close();
+
+        [UICommand]
+        private void Ok()
         {
-            this.CancelCommand = new UICommand(this.Close);
-            this.OkCommand = new UICommand(() =>
-            {
-                Debug.Log($"[ConfirmPopup] Confirmed: {this.Title}");
-                this.Close();
-            });
-        }
-
-        public UICommand CancelCommand { get; }
-        public UICommand OkCommand { get; }
-
-        [CreateProperty]
-        public string Title
-        {
-            get => this.title;
-            private set => this.Set(ref this.title, value);
-        }
-
-        [CreateProperty]
-        public string Body
-        {
-            get => this.body;
-            private set => this.Set(ref this.body, value);
+            Debug.Log($"[ConfirmPopup] Confirmed: {this.Title}");
+            this.Close();
         }
 
         protected override UniTask OnInitializeAsync(ConfirmModel model, ScreenSubscriptions subs, CancellationToken ct)
@@ -363,41 +318,26 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
 
     #region Settings popup
 
-    public sealed class SettingsPopupViewModel : BasePopupViewModel
+    public sealed partial class SettingsPopupViewModel : BasePopupViewModel
     {
-        // Initial values mirror SettingsPopup.uxml (music 80, sfx 100, fullscreen on).
-        private float musicVolume = 80f;
-        private float sfxVolume = 100f;
-        private bool fullscreen = true;
-
-        public SettingsPopupViewModel()
-        {
-            this.CloseCommand = new UICommand(this.Close);
-        }
-
-        public UICommand CloseCommand { get; }
-
+        // Generated: MusicVolume, SfxVolume, Fullscreen and CloseCommand.
         // The three settings are input-control values, so the view binds them TwoWay (b.Value).
-        [CreateProperty]
-        public float MusicVolume
-        {
-            get => this.musicVolume;
-            set => this.Set(ref this.musicVolume, value, () => Debug.Log($"[Settings] Music: {this.musicVolume:F0}%"));
-        }
+        // Initial values mirror SettingsPopup.uxml (music 80, sfx 100, fullscreen on).
+        [ObservableProperty] private float musicVolume = 80f;
+        [ObservableProperty] private float sfxVolume = 100f;
+        [ObservableProperty] private bool fullscreen = true;
 
-        [CreateProperty]
-        public float SfxVolume
-        {
-            get => this.sfxVolume;
-            set => this.Set(ref this.sfxVolume, value, () => Debug.Log($"[Settings] SFX: {this.sfxVolume:F0}%"));
-        }
+        // Each generated setter calls its On<Name>Changed hook after a real change, once the
+        // notification went out. Implementing the hook replaces the Set(..., onChanged) callback.
+        partial void OnMusicVolumeChanged(float value) => Debug.Log($"[Settings] Music: {value:F0}%");
 
-        [CreateProperty]
-        public bool Fullscreen
-        {
-            get => this.fullscreen;
-            set => this.Set(ref this.fullscreen, value, () => Debug.Log($"[Settings] Fullscreen: {this.fullscreen}"));
-        }
+        partial void OnSfxVolumeChanged(float value) => Debug.Log($"[Settings] SFX: {value:F0}%");
+
+        partial void OnFullscreenChanged(bool value) => Debug.Log($"[Settings] Fullscreen: {value}");
+
+        // Hides the protected base Close() and forwards to it, so the command is CloseCommand.
+        [UICommand]
+        private new void Close() => base.Close();
     }
 
     public sealed class SettingsPopupView : BaseBindableView<SettingsPopupViewModel>
@@ -471,7 +411,7 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
         }
     }
 
-    public sealed class InventoryPopupViewModel : BasePopupViewModel
+    public sealed partial class InventoryPopupViewModel : BasePopupViewModel
     {
         public InventoryPopupViewModel()
         {
@@ -489,12 +429,13 @@ namespace Cuvara.UIToolkit.Samples.LoadingFlow
                 new InventoryItem("\U0001F9EA", "Antidote", "Cures poison status.", 4),
                 new InventoryItem("\U0001F511", "Dungeon Key", "Opens sealed dungeon doors.", 1),
             });
-            this.CloseCommand = new UICommand(this.Close);
         }
 
         public BindableList<InventoryItem> Items { get; }
 
-        public UICommand CloseCommand { get; }
+        // Generated: CloseCommand. Hides the protected base Close() and forwards to it.
+        [UICommand]
+        private new void Close() => base.Close();
     }
 
     public sealed class InventoryPopupView : BaseBindableView<InventoryPopupViewModel>
