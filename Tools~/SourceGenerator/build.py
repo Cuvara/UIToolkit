@@ -10,6 +10,12 @@ RoslynAnalyzer (its .meta is committed next to it and is never rewritten here).
 Build outputs go to the system temp directory (see Directory.Build.props), never under the
 package, which has no .gitignore. --check builds and compares instead of copying: exit 1
 when the shipped DLL differs from a fresh build (the build is deterministic).
+
+dotnet runs with its working directory set to this folder, so the global.json next to this
+file pins the SDK (10.0.400, rollForward disable) for local rebuilds and for CI alike. The C#
+compiler comes from the SDK, so another SDK could produce another DLL. When 10.0.400 is not
+installed, dotnet fails with an SDK-not-found error: install it, or move the pin in global.json
+together with a rebuilt DLL.
 """
 import os
 import shutil
@@ -29,7 +35,7 @@ def main():
     try:
         cmd = ["dotnet", "build", PROJECT, "-c", "Release", "-nologo", "-v", "q", "-o", out]
         print("+ " + " ".join(cmd))
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, cwd=HERE)  # cwd=HERE: global.json pins the SDK
         built = os.path.join(out, "Cuvara.UIToolkit.SourceGenerator.dll")
         if not os.path.isfile(built):
             sys.exit("build produced no " + built)
