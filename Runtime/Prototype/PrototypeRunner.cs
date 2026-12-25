@@ -597,7 +597,8 @@ namespace Cuvara.UIToolkit.Prototype
                     });
                     break;
                 case "after-delay":
-                    timers.Add(element.schedule.Execute(() => Fire(interaction, element)).StartingIn((long)interaction.delayMs));
+                    // MUTATION PROBE (do not merge): after-delay never schedules
+                    // timers.Add(element.schedule.Execute(() => Fire(interaction, element)).StartingIn((long)interaction.delayMs));
                     break;
                 default:
                     Debug.LogWarning("[Cuvara.UIToolkit] interaction " + interaction.id + ": trigger " + interaction.trigger + " is not supported");
