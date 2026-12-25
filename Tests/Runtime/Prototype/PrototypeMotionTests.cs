@@ -475,10 +475,9 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             m_Box.style.opacity = 0.5f;
             yield return Frames(4);
             var second = UiMotion.Fade(m_Box, 0f, 1f, MotionTiming.Ms(2000f)).Play();
-            // The inline 0.5 left by the test is neither the run's start value (0) nor near it, so a value away from 0.5 proves the
-            // run has written. A bare "> 0.1" would be satisfied by the leftover 0.5 before the first tick.
-            yield return WaitUntil(second, () => Mathf.Abs(m_Box.style.opacity.value - 0.5f) > 0.05f);
-            RequireObserved(second.IsRunning && Mathf.Abs(m_Box.style.opacity.value - 0.5f) > 0.05f, "restore over a declared transition", second);
+            // Play() writes the start value 0 at once, so waiting for > 0.1 proves the run has ticked.
+            yield return WaitUntil(second, () => m_Box.style.opacity.value > 0.1f);
+            RequireObserved(second.IsRunning && m_Box.style.opacity.value > 0.1f, "restore over a declared transition", second);
             second.Cancel(MotionCancel.Restore);
             yield return Frames(2);
             Assert.AreEqual(0.5f, m_Box.resolvedStyle.opacity, 0.02f, "Restore jumped back");
