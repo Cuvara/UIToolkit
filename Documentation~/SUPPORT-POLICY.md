@@ -20,7 +20,7 @@ is stale: it lists `com.cuvara.uitoolkit` `v0.10.0` as current. The current row 
 from the client directly (see [Compatibility matrix](#compatibility-matrix)). When the canonical
 record is updated, it wins on any difference. It also has the commit behind each cell.
 
-This page describes `com.cuvara.uitoolkit` `0.14.1` (tag `v0.14.1`, UIToolkit `3872fc8`).
+This page describes `com.cuvara.uitoolkit` `0.14.1` (tag `v0.14.1` = commit `5230074`).
 
 ## Support window
 
@@ -47,7 +47,7 @@ these pages:
 - [MIGRATION-0.8.md](MIGRATION-0.8.md) for 0.8;
 - [MIGRATION-0.12.md](MIGRATION-0.12.md) for 0.12 (MVP to MVVM);
 - [MIGRATION-0.13.md](MIGRATION-0.13.md) for 0.13. 0.13 removed the presenter API, so the
-  package is **MVVM only** ([MVVM.md](MVVM.md)). Move every screen on 0.12.x first, then take
+  package is **MVVM only** ([MVVM.md](MVVM.md)). Move every screen on 0.12.1 first, then take
   0.13.
 
 ## Compatibility matrix
@@ -76,7 +76,7 @@ migration before it moves to `0.14.1`.
 
 | Package | `package.json` `"unity"` | Source |
 |---------|--------------------------|--------|
-| com.cuvara.uitoolkit `0.14.1` | `6000.6` | UIToolkit `3872fc8` `package.json` |
+| com.cuvara.uitoolkit `0.14.1` | `6000.6` | UIToolkit tag `v0.14.1` = commit `5230074`, `package.json` |
 
 **Unity floor is 6000.6** for the three client packages.
 
@@ -88,7 +88,7 @@ are **not verified**.
 
 | Package CI | Pins | Current row | Lag | Source |
 |------------|------|-------------|-----|--------|
-| UIToolkit | none | n/a | n/a | UIToolkit `3872fc8` CI installs the package as `file:../package` and pins no sibling package |
+| UIToolkit | none | n/a | n/a | UIToolkit tag `v0.14.1` = commit `5230074`, CI installs the package as `file:../package` and pins no sibling package |
 
 This package's CI pins no sibling package. It therefore tests no combination with
 `com.cuvara.netcode`, `com.cuvara.dots` or Shared.GameLogic. Behaviour with those packages is
