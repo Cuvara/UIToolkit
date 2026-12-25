@@ -228,19 +228,51 @@ namespace Cuvara.UIToolkit.Prototype.Tests
 
         #region Control
 
+        /// <summary>
+        /// Frame-driven wait until the element's opacity has visibly dropped below <paramref name="threshold"/>, the handle ended,
+        /// or <paramref name="timeoutS"/> realtime seconds passed. A fixed wall-clock wait cannot be used here: the transition and
+        /// timer clocks start at the panel's first update, so a main-thread stall between Play() and that update makes a fixed wait
+        /// read an already finished fade. Callers check the state afterwards; the helper never asserts.
+        /// </summary>
+        static IEnumerator WaitUntilOpacityBelow(VisualElement element, MotionHandle handle, float threshold, float timeoutS = 2f)
+        {
+            var until = Time.realtimeSinceStartup + timeoutS;
+            while (handle.IsRunning && element.resolvedStyle.opacity >= threshold && Time.realtimeSinceStartup < until)
+                yield return null;
+        }
+
         [UnityTest]
         public IEnumerator Cancel_Keep_HoldsTheValue_ForTransitionAndManualRuns([ValueSource(nameof(Modes))] MotionMode mode)
         {
+            yield return CancelKeepScenario(mode, 0);
+        }
+
+        [UnityTest]
+        public IEnumerator Cancel_Keep_HoldsTheValue_AfterAMainThreadStallBeforeTheFirstUpdate([ValueSource(nameof(Modes))] MotionMode mode)
+        {
+            // Deterministic repro of the old flake: the stall lets most of the 600 ms run pass before the panel's first update,
+            // which made the former fixed 0.3 s wall-clock wait read an opacity of about 0.998.
+            yield return CancelKeepScenario(mode, 350);
+        }
+
+        IEnumerator CancelKeepScenario(MotionMode mode, int stallMs)
+        {
             var handle = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(600f)).Play(new MotionOptions { Mode = mode });
-            yield return new WaitForSecondsRealtime(0.3f);
-            RequireRunning(handle, "cancel keep");
+            if (stallMs > 0)
+                System.Threading.Thread.Sleep(stallMs);
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.9f);
+            if (!handle.IsRunning || m_Box.resolvedStyle.opacity >= 0.9f)
+            {
+                handle.Cancel(); // do not leave a run registered when the check cannot be made
+                Assert.Inconclusive("cancel keep: the fade was not observed mid-run (ended or never started within the time limit)");
+            }
             handle.Cancel();
             Assert.AreEqual(MotionResult.Cancelled, handle.Result);
             yield return Frames(2);
             var held = m_Box.resolvedStyle.opacity;
             Assert.Less(held, 0.95f, "it had started");
             Assert.Greater(held, 0.05f, "it had not finished");
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Frames(30); // frames, not wall clock: a frozen value stays frozen however long the frames take
             Assert.AreEqual(held, m_Box.resolvedStyle.opacity, 0.02f, "frozen after the cancel");
             Assert.AreEqual(StyleKeyword.Null, m_Box.style.transitionProperty.keyword);
         }

@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - README install examples (git URL and OpenUPM) now pin 0.14.1, the current MVVM-only release line.
 
+## [0.14.2] - 2026-12-25
+
+Patch release: test fix only. No runtime API or behaviour change.
+
+### Fixed
+
+- Flaky PlayMode test `PrototypeMotionTests.Cancel_Keep_HoldsTheValue_ForTransitionAndManualRuns`. It waited a fixed 0.3 s of wall clock before cancelling, but the transition clock starts at the panel's first update, so a main-thread stall after `Play()` let the 600 ms fade run on and the test read an opacity of about 0.998. The test now polls frames until the opacity is below 0.9 (limit 2 s of realtime) and reports Inconclusive, after cancelling the run, when the fade is not observed mid-run. The freeze check after the cancel counts frames instead of wall clock. A new case, `Cancel_Keep_HoldsTheValue_AfterAMainThreadStallBeforeTheFirstUpdate` (both modes), stalls the main thread for 350 ms right after `Play()` to reproduce the old failure deterministically.
+
 ## [0.14.1] - 2026-12-25
 
 Patch release: tests, CI and documentation. No runtime API or behaviour change.
