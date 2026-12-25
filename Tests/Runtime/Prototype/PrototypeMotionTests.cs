@@ -515,9 +515,14 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             // a run that advanced and then completed is a pass; only "never advanced" can be a slow Editor
             if (RotateDegrees(m_Box) <= before + 0.5f)
             {
-                RequireRunning(second, "driver independence"); // inconclusive when the run already ended without advancing
-                second.Cancel();
-                Assert.Inconclusive("driver independence: the second run did not advance within the time limit");
+                // a Manual run is wall-clock driven, so a run still alive after the polled frames that never advanced
+                // is the regression (it stopped being ticked), not a slow Editor
+                if (second.IsRunning)
+                {
+                    second.Cancel();
+                    Assert.Fail("the second run stopped being ticked after the first one ended");
+                }
+                Assert.Inconclusive("driver independence: the second run ended without an observable advance");
             }
             Assert.Greater(RotateDegrees(m_Box), before + 0.5f, "the second run keeps being ticked after the first one ended");
             yield return Finish(second);
@@ -632,7 +637,10 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             }
             if (peak <= 1.05f)
             {
+                var ended = !handle.IsRunning;
                 handle.Cancel(); // do not leave a run registered when the check cannot be made
+                if (ended)
+                    Assert.Fail("pulse loop: the infinite loop ended by itself");
                 Assert.Inconclusive("pulse loop: the swell was not observed within the time limit (slow Editor)");
             }
             // keep sampling for at least one more period and 10 frames, so the upper bound covers a whole swell, not only
