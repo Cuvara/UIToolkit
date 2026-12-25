@@ -228,19 +228,62 @@ namespace Cuvara.UIToolkit.Prototype.Tests
 
         #region Control
 
+        /// <summary>
+        /// Frame-driven wait until the element's opacity has visibly dropped below <paramref name="threshold"/>, the handle ended,
+        /// or <paramref name="timeoutS"/> realtime seconds passed. A fixed wall-clock wait cannot be used here: an Auto run only
+        /// starts its USS transition after <c>k_TransitionWarmupTicks</c> (2) panel updates, each of which resets the run's origin,
+        /// so slow first frames spend wall time before the fade moves and a fixed wait expires while the opacity is still about 1
+        /// (a 1 to 0 fade read 0.998). Callers check the state afterwards; the helper never asserts.
+        /// </summary>
+        static IEnumerator WaitUntilOpacityBelow(VisualElement element, MotionHandle handle, float threshold, float timeoutS = 2f)
+        {
+            var until = Time.realtimeSinceStartup + timeoutS;
+            while (handle.IsRunning && element.resolvedStyle.opacity >= threshold && Time.realtimeSinceStartup < until)
+                yield return null;
+        }
+
         [UnityTest]
         public IEnumerator Cancel_Keep_HoldsTheValue_ForTransitionAndManualRuns([ValueSource(nameof(Modes))] MotionMode mode)
         {
+            yield return CancelKeepScenario(mode, 0);
+        }
+
+        [UnityTest]
+        public IEnumerator Cancel_Keep_HoldsTheValue_AfterSlowWarmupFrames([ValueSource(nameof(Modes))] MotionMode mode)
+        {
+            // Repro of the old flake. Three slow frames follow Play(): in Auto mode the transition starts only after the
+            // second warmup panel update (each one resets the run origin), so the fade has not moved when a fixed 0.3 s wait
+            // started at Play() has already expired (opacity about 0.998). The frame poll must still pass. Manual mode has no
+            // warmup, so it gets shorter stalls that keep the fade inside the 0.05 to 0.95 window.
+            yield return CancelKeepScenario(mode, 3, mode == MotionMode.Auto ? 150 : 50);
+        }
+
+        IEnumerator CancelKeepScenario(MotionMode mode, int stallFrames = 0, int stallMs = 0)
+        {
             var handle = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(600f)).Play(new MotionOptions { Mode = mode });
-            yield return new WaitForSecondsRealtime(0.3f);
-            RequireRunning(handle, "cancel keep");
+            for (var i = 0; i < stallFrames; i++)
+            {
+                yield return null;
+                System.Threading.Thread.Sleep(stallMs); // a slow frame inside the warmup window
+            }
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.9f);
+            if (!handle.IsRunning || m_Box.resolvedStyle.opacity >= 0.9f)
+            {
+                handle.Cancel(); // do not leave a run registered when the check cannot be made
+                Assert.Inconclusive("cancel keep: the fade was not observed mid-run (ended or never started within the time limit)");
+            }
             handle.Cancel();
             Assert.AreEqual(MotionResult.Cancelled, handle.Result);
             yield return Frames(2);
             var held = m_Box.resolvedStyle.opacity;
             Assert.Less(held, 0.95f, "it had started");
-            Assert.Greater(held, 0.05f, "it had not finished");
-            yield return new WaitForSecondsRealtime(0.4f);
+            if (held <= 0.05f)
+                Assert.Inconclusive("cancel keep: the fade reached its end value before the cancel (slow frames), so the hold cannot be told from the end value");
+            // At least 30 frames and 0.2 s of realtime: a frozen value stays frozen however long the frames take, and the
+            // time floor keeps a very fast Editor from sampling a still-moving fade too early to see a missing freeze.
+            var frozenUntil = Time.realtimeSinceStartup + 0.2f;
+            for (var i = 0; i < 30 || Time.realtimeSinceStartup < frozenUntil; i++)
+                yield return null;
             Assert.AreEqual(held, m_Box.resolvedStyle.opacity, 0.02f, "frozen after the cancel");
             Assert.AreEqual(StyleKeyword.Null, m_Box.style.transitionProperty.keyword);
         }

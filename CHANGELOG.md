@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-25
+
+Patch release: tests, CI and docs. No runtime API or behaviour change.
+
 ### Added
 
 - CI workflow `.github/workflows/source-generator.yml` runs on every pull request and on push to `main` and `develop`. It runs the 78 source generator tests (`dotnet test`, failing when the TRX shows fewer than 78 tests or any failure) and the `Tools~/SourceGenerator/build.py --check` gate that fails when the shipped `Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll` differs from a fresh build. The .NET SDK is pinned to exactly 10.0.400 by the new `Tools~/SourceGenerator/global.json` (`rollForward: disable`) because the DLL is byte-compared: the workflow installs the SDK from that file, runs every `dotnet` step in `Tools~/SourceGenerator` and fails an "SDK is pinned" step unless `dotnet --version` prints `10.0.400`. `build.py` now runs `dotnet` from that folder, so the pin applies to local rebuilds too and a missing 10.0.400 SDK makes `dotnet` fail with an SDK-not-found error.
@@ -14,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - README install examples (git URL and OpenUPM) now pin 0.14.1, the current MVVM-only release line.
+
+### Fixed
+
+- Flaky PlayMode test `PrototypeMotionTests.Cancel_Keep_HoldsTheValue_ForTransitionAndManualRuns`. It waited a fixed 0.3 s of wall clock before cancelling, but an Auto run starts its USS transition only after two warmup panel updates, and each warmup update resets the run origin. When the first frames were slow, the fixed wait expired before the fade had moved, so the test read an opacity of about 0.998 on a 1 to 0 fade (the fade had barely started). The test now polls frames until the opacity is below 0.9 (limit 2 s of realtime) and reports Inconclusive, after cancelling the run, when the fade is not observed mid-run. The freeze check after the cancel waits at least 30 frames and at least 0.2 s of realtime instead of a fixed wall-clock wait. A new case, `Cancel_Keep_HoldsTheValue_AfterSlowWarmupFrames` (both modes), sleeps in the first three frames after `Play()` to model slow warmup frames and must pass with the frame poll.
 
 ## [0.14.1] - 2026-12-25
 
