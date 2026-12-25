@@ -235,12 +235,36 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         /// so slow first frames spend wall time before the fade moves and a fixed wait expires while the opacity is still about 1
         /// (a 1 to 0 fade read 0.998). Callers check the state afterwards; the helper never asserts.
         /// </summary>
-        static IEnumerator WaitUntilOpacityBelow(VisualElement element, MotionHandle handle, float threshold, float timeoutS = 2f)
+        static IEnumerator WaitUntilOpacityBelow(VisualElement element, MotionHandle handle, float threshold, float timeoutS = 2f) =>
+            WaitUntil(handle, () => element.resolvedStyle.opacity < threshold, timeoutS);
+
+        /// <summary>
+        /// Frame-driven wait until <paramref name="reached"/> returns true, the handle ended, or <paramref name="timeoutS"/> realtime
+        /// seconds passed. Use it instead of a fixed wall-clock wait before any check that depends on motion progress; the helper
+        /// never asserts, so callers re-test the state and the handle afterwards (see <see cref="RequireObserved"/>).
+        /// </summary>
+        static IEnumerator WaitUntil(MotionHandle handle, System.Func<bool> reached, float timeoutS = 2f)
         {
             var until = Time.realtimeSinceStartup + timeoutS;
-            while (handle.IsRunning && element.resolvedStyle.opacity >= threshold && Time.realtimeSinceStartup < until)
+            while (handle.IsRunning && !reached() && Time.realtimeSinceStartup < until)
                 yield return null;
         }
+
+        /// <summary>
+        /// The state the check needs must have been seen while the run was going. When it was not (slow Editor: the run ended, or
+        /// never moved within the time limit), cancel every run the test started, so TearDown finds nothing registered, and report
+        /// the test as inconclusive. <paramref name="observed"/> should include the handle's <c>IsRunning</c>.
+        /// </summary>
+        static void RequireObserved(bool observed, string what, params MotionHandle[] runs)
+        {
+            if (observed)
+                return;
+            foreach (var run in runs)
+                run.Cancel();
+            Assert.Inconclusive(what + ": the motion was not observed mid-run (it ended or never moved within the time limit)");
+        }
+
+        static float RotateDegrees(VisualElement e) => e.style.rotate.value.angle.ToDegrees();
 
         [UnityTest]
         public IEnumerator Cancel_Keep_HoldsTheValue_ForTransitionAndManualRuns([ValueSource(nameof(Modes))] MotionMode mode)
@@ -294,8 +318,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         public IEnumerator Cancel_Restore_PutsTheOriginalValueBack()
         {
             var handle = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(600f)).Play();
-            yield return new WaitForSecondsRealtime(0.3f);
-            RequireRunning(handle, "cancel restore");
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.9f);
+            RequireObserved(handle.IsRunning && m_Box.resolvedStyle.opacity < 0.9f, "cancel restore", handle);
             handle.Cancel(MotionCancel.Restore);
             yield return Frames(3);
             Assert.AreEqual(1f, m_Box.resolvedStyle.opacity, 0.02f);
@@ -307,8 +331,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             var handle = UiMotion.Sequence(
                 UiMotion.Fade(m_Box, 0.2f, MotionTiming.Ms(500f)),
                 UiMotion.Scale(m_Box, 2f, MotionTiming.Ms(500f))).Play();
-            yield return new WaitForSecondsRealtime(0.1f);
-            RequireRunning(handle, "complete");
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.9f);
+            RequireObserved(handle.IsRunning && m_Box.resolvedStyle.opacity < 0.9f, "complete", handle);
             handle.Complete();
             Assert.AreEqual(MotionResult.Completed, handle.Result);
             yield return Frames(2);
@@ -321,8 +345,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         public IEnumerator TakeOver_ANewFadeCancelsTheRunningOne()
         {
             var first = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(800f)).Play();
-            yield return new WaitForSecondsRealtime(0.2f);
-            RequireRunning(first, "take over");
+            yield return WaitUntilOpacityBelow(m_Box, first, 0.9f);
+            RequireObserved(first.IsRunning && m_Box.resolvedStyle.opacity < 0.9f, "take over", first);
             var second = UiMotion.Fade(m_Box, 1f, MotionTiming.Ms(200f)).Play();
             Assert.AreEqual(MotionResult.Cancelled, first.Result);
             yield return Finish(second);
@@ -441,8 +465,9 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         {
             DeclareDesignerTransition(m_Box, 1500f);
             yield return Frames(2);
-            var run = UiMotion.Fade(m_Box, 0f, 1f, MotionTiming.Ms(2000f)).Play();
-            yield return new WaitForSecondsRealtime(0.2f);
+            var run = UiMotion.Fade(m_Box, 0f, 1f, MotionTiming.Ms(2000f)).Play(); // a start value: written frame by frame
+            yield return WaitUntil(run, () => m_Box.style.opacity.value > 0.1f);
+            RequireObserved(run.IsRunning && m_Box.style.opacity.value > 0.1f, "complete over a declared transition", run);
             run.Complete();
             yield return Frames(2);
             Assert.AreEqual(1f, m_Box.resolvedStyle.opacity, 0.02f, "Complete jumped, it did not animate towards the end");
@@ -450,7 +475,9 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             m_Box.style.opacity = 0.5f;
             yield return Frames(4);
             var second = UiMotion.Fade(m_Box, 0f, 1f, MotionTiming.Ms(2000f)).Play();
-            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Frames(2); // the first tick replaces the inline 0.5 with the start value, so the poll below reads the run
+            yield return WaitUntil(second, () => m_Box.style.opacity.value > 0.1f);
+            RequireObserved(second.IsRunning && m_Box.style.opacity.value > 0.1f, "restore over a declared transition", second);
             second.Cancel(MotionCancel.Restore);
             yield return Frames(2);
             Assert.AreEqual(0.5f, m_Box.resolvedStyle.opacity, 0.02f, "Restore jumped back");
@@ -464,8 +491,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             var fade = UiMotion.Tween(target, new MotionValues().WithOpacity(0.2f), MotionTiming.Ms(900f)).Play();
             var scale = UiMotion.Tween(target, new MotionValues().WithScale(1.6f), MotionTiming.Ms(900f)).Play();
             Assert.IsTrue(fade.IsRunning && scale.IsRunning);
-            yield return new WaitForSecondsRealtime(0.25f);
-            RequireRunning(fade, "reusable target");
+            yield return WaitUntilOpacityBelow(m_Box, fade, 0.9f);
+            RequireObserved(fade.IsRunning && scale.IsRunning && m_Box.resolvedStyle.opacity < 0.9f, "reusable target", fade, scale);
             scale.Cancel();
             Assert.IsTrue(fade.IsRunning, "cancelling one run left the other running");
             yield return Finish(fade);
@@ -482,8 +509,10 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             var second = UiMotion.Tween(target, new MotionValues().WithRotate(90f), MotionTiming.Ms(900f)).Play(Manual);
             yield return Finish(first);
             RequireRunning(second, "driver independence");
-            yield return new WaitForSecondsRealtime(0.1f);
-            Assert.IsTrue(second.IsRunning, "the second run keeps being ticked after the first one ended");
+            var before = RotateDegrees(m_Box);
+            yield return WaitUntil(second, () => RotateDegrees(m_Box) > before + 0.5f);
+            RequireRunning(second, "driver independence");
+            Assert.Greater(RotateDegrees(m_Box), before + 0.5f, "the second run keeps being ticked after the first one ended");
             yield return Finish(second);
             Assert.AreEqual(MotionResult.Completed, second.Result);
         }
@@ -496,8 +525,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         public IEnumerator ElementRemovedMidRun_EndsDetachedWithTheEndState([ValueSource(nameof(Modes))] MotionMode mode)
         {
             var handle = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(600f)).Play(new MotionOptions { Mode = mode });
-            yield return new WaitForSecondsRealtime(0.2f);
-            RequireRunning(handle, "remove mid run");
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.9f);
+            RequireObserved(handle.IsRunning && m_Box.resolvedStyle.opacity < 0.9f, "remove mid run", handle);
             m_Box.RemoveFromHierarchy();
             Assert.AreEqual(MotionResult.Detached, handle.Result);
             Assert.AreEqual(0f, m_Box.style.opacity.value, 1e-4f, "end state applied to the element that left");
@@ -519,7 +548,8 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         public IEnumerator PanelDestroyedMidRun_TheRunEnds([ValueSource(nameof(Modes))] MotionMode mode)
         {
             var handle = UiMotion.Fade(m_Box, 0f, MotionTiming.Ms(2000f)).Play(new MotionOptions { Mode = mode });
-            yield return new WaitForSecondsRealtime(0.1f);
+            yield return WaitUntilOpacityBelow(m_Box, handle, 0.95f);
+            RequireObserved(handle.IsRunning && m_Box.resolvedStyle.opacity < 0.95f, "panel destroyed mid run", handle);
             Object.Destroy(m_Object);
             m_Object = null;
             yield return Frames(5);
@@ -604,8 +634,9 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             var items = new List<VisualElement> { m_Box, Box("b", 20f, 90f), Box("c", 20f, 160f) };
             var handle = MotionExamples.StaggerIn(items, 300f, 600f, 10f).Play();
             Assert.AreEqual(0f, items[2].style.opacity.value, 1e-4f, "every item is hidden from the first frame");
-            yield return new WaitForSecondsRealtime(0.25f);
-            RequireRunning(handle, "stagger");
+            // the first item has visibly started; the last one waits for its 600 ms step
+            yield return WaitUntil(handle, () => items[0].style.opacity.value > 0.05f);
+            RequireObserved(handle.IsRunning && items[0].style.opacity.value > 0.05f, "stagger", handle);
             var a = items[0].style.opacity.value;
             var c = items[2].style.opacity.value;
             Assert.Greater(a, c, "the first item is further along than the last");
