@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-25
+
+Patch release: tests, CI and docs. No runtime API or behaviour change.
+
 ### Added
 
 - CI workflow `.github/workflows/source-generator.yml` runs on every pull request and on push to `main` and `develop`. It runs the 78 source generator tests (`dotnet test`, failing when the TRX shows fewer than 78 tests or any failure) and the `Tools~/SourceGenerator/build.py --check` gate that fails when the shipped `Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll` differs from a fresh build. The .NET SDK is pinned to exactly 10.0.400 by the new `Tools~/SourceGenerator/global.json` (`rollForward: disable`) because the DLL is byte-compared: the workflow installs the SDK from that file, runs every `dotnet` step in `Tools~/SourceGenerator` and fails an "SDK is pinned" step unless `dotnet --version` prints `10.0.400`. `build.py` now runs `dotnet` from that folder, so the pin applies to local rebuilds too and a missing 10.0.400 SDK makes `dotnet` fail with an SDK-not-found error.
@@ -14,10 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - README install examples (git URL and OpenUPM) now pin 0.14.1, the current MVVM-only release line.
-
-## [0.14.2] - 2026-12-25
-
-Patch release: test fix only. No runtime API or behaviour change.
 
 ### Fixed
 
