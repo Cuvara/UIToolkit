@@ -10,7 +10,7 @@ and the steps.
 ## Package file
 
 Add this as `data/packages/com.cuvara.uitoolkit.yml` in the `openupm/openupm` repository. Values
-come from `package.json` (version `0.10.0`, license `MIT`).
+come from `package.json` (version `0.14.1`, license `MIT`).
 
 ```yaml
 name: com.cuvara.uitoolkit
@@ -58,7 +58,7 @@ Notes:
 
    ```bash
    openupm view com.cuvara.uitoolkit
-   openupm add com.cuvara.uitoolkit@0.10.0
+   openupm add com.cuvara.uitoolkit@0.14.1
    ```
 
    `openupm add` writes the scoped registry and the dependency into `Packages/manifest.json`. The
