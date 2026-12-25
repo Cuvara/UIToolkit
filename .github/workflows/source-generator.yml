@@ -1,0 +1,72 @@
+name: Source generator
+
+# Runs the source generator tests and the shipped-DLL staleness gate on every pull request
+# (no branch or path filter, so the check can be required) and on push to main/develop.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  generator:
+    name: Generator tests and staleness gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK version is pinned exactly. build.py --check byte-compares the shipped DLL with
+      # a fresh build, and the C# compiler comes from the SDK, so a different SDK can produce a
+      # different DLL. Move this pin together with a rebuilt DLL (python Tools~/SourceGenerator/build.py).
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.400
+
+      - name: Generator tests
+        run: >
+          dotnet test
+          "Tools~/SourceGenerator/Cuvara.UIToolkit.SourceGenerator.Tests/Cuvara.UIToolkit.SourceGenerator.Tests.csproj"
+          -nologo --logger trx --results-directory "$RUNNER_TEMP/generator-trx"
+
+      - name: Assert test count
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys
+          import xml.etree.ElementTree as ET
+
+          MIN_TESTS = 78  # current count; a lower total means a suite was skipped or lost
+          files = glob.glob(os.path.join(os.environ["RUNNER_TEMP"], "generator-trx", "*.trx"))
+          if not files:
+              print("::error::No TRX file found; the generator tests did not run.")
+              sys.exit(1)
+          total = passed = 0
+          for f in files:
+              counters = ET.parse(f).getroot().find(".//{*}ResultSummary/{*}Counters")
+              total += int(counters.get("total"))
+              passed += int(counters.get("passed"))
+          print(f"total={total} passed={passed}")
+          if total != passed:
+              print(f"::error::{total - passed} of {total} generator tests did not pass.")
+              sys.exit(1)
+          if total < MIN_TESTS:
+              print(f"::error::Only {total} generator tests ran; expected at least {MIN_TESTS}.")
+              sys.exit(1)
+          PY
+
+      - name: Shipped DLL is fresh
+        run: |
+          python3 "Tools~/SourceGenerator/build.py" --check || {
+            echo "::error::Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll is stale. Run 'python Tools~/SourceGenerator/build.py' with .NET SDK 10.0.400 and commit the DLL."
+            exit 1
+          }
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generator-trx
+          path: ${{ runner.temp }}/generator-trx
+          if-no-files-found: ignore

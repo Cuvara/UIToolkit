@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- CI workflow `.github/workflows/source-generator.yml` runs on every pull request and on push to `main` and `develop`. It runs the 78 source generator tests (`dotnet test`, failing when the TRX shows fewer than 78 tests or any failure) and the `Tools~/SourceGenerator/build.py --check` gate that fails when the shipped `Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll` differs from a fresh build. The .NET SDK is pinned to 10.0.400 because the DLL is byte-compared.
+
 ### Changed
 
 - README install examples (git URL and OpenUPM) now pin 0.14.1, the current MVVM-only release line.
