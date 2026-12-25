@@ -18,17 +18,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The SDK version is pinned exactly. build.py --check byte-compares the shipped DLL with
-      # a fresh build, and the C# compiler comes from the SDK, so a different SDK can produce a
-      # different DLL. Move this pin together with a rebuilt DLL (python Tools~/SourceGenerator/build.py).
+      # Tools~/SourceGenerator/global.json is the single source of the SDK pin (10.0.400,
+      # rollForward disable). build.py --check byte-compares the shipped DLL with a fresh build,
+      # and the C# compiler comes from the SDK, so a different SDK can produce a different DLL.
+      # setup-dotnet installs the pinned SDK, but the runner image also has newer SDKs and the
+      # dotnet muxer picks one by global.json in the working directory, so every dotnet step
+      # below runs in Tools~/SourceGenerator. Move the pin together with a rebuilt DLL
+      # (python Tools~/SourceGenerator/build.py).
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.400
+          global-json-file: Tools~/SourceGenerator/global.json
+
+      - name: SDK is pinned
+        working-directory: Tools~/SourceGenerator
+        run: |
+          actual="$(dotnet --version)"
+          echo "dotnet --version: $actual"
+          if [ "$actual" != "10.0.400" ]; then
+            echo "::error::Expected .NET SDK 10.0.400 from Tools~/SourceGenerator/global.json, got '$actual'."
+            exit 1
+          fi
 
       - name: Generator tests
+        working-directory: Tools~/SourceGenerator
         run: >
           dotnet test
-          "Tools~/SourceGenerator/Cuvara.UIToolkit.SourceGenerator.Tests/Cuvara.UIToolkit.SourceGenerator.Tests.csproj"
+          "Cuvara.UIToolkit.SourceGenerator.Tests/Cuvara.UIToolkit.SourceGenerator.Tests.csproj"
           -nologo --logger trx --results-directory "$RUNNER_TEMP/generator-trx"
 
       - name: Assert test count
@@ -57,8 +72,9 @@ jobs:
           PY
 
       - name: Shipped DLL is fresh
+        working-directory: Tools~/SourceGenerator
         run: |
-          python3 "Tools~/SourceGenerator/build.py" --check || {
+          python3 build.py --check || {
             echo "::error::Runtime/Analyzers/Cuvara.UIToolkit.SourceGenerator.dll is stale. Run 'python Tools~/SourceGenerator/build.py' with .NET SDK 10.0.400 and commit the DLL."
             exit 1
           }

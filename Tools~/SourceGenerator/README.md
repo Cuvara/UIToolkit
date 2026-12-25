@@ -78,6 +78,13 @@ environment variable of the same name. Never commit a `bin/` or `obj/` folder fr
 `.github/workflows/source-generator.yml` runs on every pull request and on push to `main` and
 `develop`. It runs the generator tests, fails when the TRX shows fewer than 78 tests or any test
 that did not pass, and then runs `build.py --check`, so a generator change committed without a
-rebuilt DLL fails the pull request. The workflow pins .NET SDK **10.0.400** exactly: the DLL is
-byte-compared with a fresh build and the C# compiler comes from the SDK, so another SDK can
-produce another DLL. When you move the pin, rebuild and commit the DLL in the same change.
+rebuilt DLL fails the pull request. `Tools~/SourceGenerator/global.json` pins .NET SDK
+**10.0.400** exactly (`rollForward: disable`): the DLL is byte-compared with a fresh build and the
+C# compiler comes from the SDK, so another SDK can produce another DLL. The workflow installs the
+SDK from that file, runs every `dotnet` step in `Tools~/SourceGenerator` (the runner image also has
+newer SDKs, and only a `global.json` in the working directory makes the muxer choose 10.0.400) and
+fails an "SDK is pinned" step unless `dotnet --version` prints exactly `10.0.400`.
+
+The pin applies to local rebuilds too: `build.py` runs `dotnet` from this folder. When 10.0.400 is
+not installed, `dotnet` fails with an SDK-not-found error. Install that SDK, or move the pin in
+`global.json` together with a rebuilt DLL committed in the same change.
