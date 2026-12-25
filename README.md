@@ -115,7 +115,7 @@ Pin the package to a release tag:
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "jp.hadashikick"] }
   ],
   "dependencies": {
-    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.14.0"
+    "com.cuvara.uitoolkit": "https://github.com/Cuvara/UIToolkit.git#v0.14.1"
   },
   "testables": ["com.cuvara.uitoolkit"]
 }
@@ -154,7 +154,7 @@ Add the OpenUPM registry and the package to `Packages/manifest.json`:
     }
   ],
   "dependencies": {
-    "com.cuvara.uitoolkit": "0.14.0"
+    "com.cuvara.uitoolkit": "0.14.1"
   },
   "testables": ["com.cuvara.uitoolkit"]
 }
