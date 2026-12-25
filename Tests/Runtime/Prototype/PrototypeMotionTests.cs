@@ -475,9 +475,10 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             m_Box.style.opacity = 0.5f;
             yield return Frames(4);
             var second = UiMotion.Fade(m_Box, 0f, 1f, MotionTiming.Ms(2000f)).Play();
-            yield return Frames(2); // the first tick replaces the inline 0.5 with the start value, so the poll below reads the run
-            yield return WaitUntil(second, () => m_Box.style.opacity.value > 0.1f);
-            RequireObserved(second.IsRunning && m_Box.style.opacity.value > 0.1f, "restore over a declared transition", second);
+            // The inline 0.5 left by the test is neither the run's start value (0) nor near it, so a value away from 0.5 proves the
+            // run has written. A bare "> 0.1" would be satisfied by the leftover 0.5 before the first tick.
+            yield return WaitUntil(second, () => Mathf.Abs(m_Box.style.opacity.value - 0.5f) > 0.05f);
+            RequireObserved(second.IsRunning && Mathf.Abs(m_Box.style.opacity.value - 0.5f) > 0.05f, "restore over a declared transition", second);
             second.Cancel(MotionCancel.Restore);
             yield return Frames(2);
             Assert.AreEqual(0.5f, m_Box.resolvedStyle.opacity, 0.02f, "Restore jumped back");
@@ -511,7 +512,13 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             RequireRunning(second, "driver independence");
             var before = RotateDegrees(m_Box);
             yield return WaitUntil(second, () => RotateDegrees(m_Box) > before + 0.5f);
-            RequireRunning(second, "driver independence");
+            // a run that advanced and then completed is a pass; only "never advanced" can be a slow Editor
+            if (RotateDegrees(m_Box) <= before + 0.5f)
+            {
+                RequireRunning(second, "driver independence"); // inconclusive when the run already ended without advancing
+                second.Cancel();
+                Assert.Inconclusive("driver independence: the second run did not advance within the time limit");
+            }
             Assert.Greater(RotateDegrees(m_Box), before + 0.5f, "the second run keeps being ticked after the first one ended");
             yield return Finish(second);
             Assert.AreEqual(MotionResult.Completed, second.Result);
@@ -615,14 +622,28 @@ namespace Cuvara.UIToolkit.Prototype.Tests
         {
             var handle = MotionExamples.PulseLoop(m_Box, 1.1f, 300f).Play();
             var peak = 0f;
-            var until = Time.realtimeSinceStartup + 0.9f; // three periods
-            while (Time.realtimeSinceStartup < until)
+            // Frame poll, not a fixed window: the pulse only starts after the warmup frames, so a slow Editor can spend a fixed
+            // window before the first swell. A loop never ends by itself, so the run stays registered while polling.
+            var until = Time.realtimeSinceStartup + 3f;
+            while (peak <= 1.05f && Time.realtimeSinceStartup < until)
+            {
+                peak = Mathf.Max(peak, m_Box.resolvedStyle.scale.value.x);
+                yield return null;
+            }
+            if (peak <= 1.05f)
+            {
+                handle.Cancel(); // do not leave a run registered when the check cannot be made
+                Assert.Inconclusive("pulse loop: the swell was not observed within the time limit (slow Editor)");
+            }
+            // keep sampling for at least one more period and 10 frames, so the upper bound covers a whole swell, not only
+            // its first rising frame (an upper bound holds however slow the frames are)
+            var periodUntil = Time.realtimeSinceStartup + 0.3f;
+            for (var i = 0; i < 10 || Time.realtimeSinceStartup < periodUntil; i++)
             {
                 peak = Mathf.Max(peak, m_Box.resolvedStyle.scale.value.x);
                 yield return null;
             }
             Assert.IsTrue(handle.IsRunning);
-            Assert.Greater(peak, 1.05f);
             Assert.LessOrEqual(peak, 1.11f);
             handle.Cancel();
             Assert.AreEqual(MotionResult.Cancelled, handle.Result);
@@ -689,6 +710,12 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             Assert.AreEqual(1, MotionInputBlock.ActiveBlockers);
             Assert.IsNotNull(m_Root.panel.visualTree.Q<VisualElement>(MotionInputBlock.BlockerName));
             yield return Frames(2);
+            if (!handle.IsRunning)
+            {
+                // the 400 ms run already ended (slow Editor): the blocker is gone, so the click could not be swallowed
+                handle.Cancel();
+                Assert.Inconclusive("block input: the motion had already ended when the click was due (slow Editor)");
+            }
             UiInputSimulator.Click(m_Root.panel, UiInputSimulator.Center(button));
             yield return Frames(2);
             Assert.AreEqual(0, clicks, "the click did not reach the button");

@@ -13,7 +13,7 @@ Patch release: tests only. No runtime API or behaviour change.
 
 ### Fixed
 
-- Flaky PlayMode tests in `PrototypeMotionTests`. The remaining cases (`Cancel_Restore`, `Complete`, `TakeOver`, `CompleteAndCancelRestore` with a designer transition, `OneTargetObjectForTwoRuns`, `ReusedTargetObject`, `ElementRemovedMidRun`, `PanelDestroyedMidRun` and `Stagger`) are now frame-driven like `Cancel_Keep`. They poll frames for the observable motion state with a realtime cap and report Inconclusive instead of failing when a slow Editor never shows it. This replaces the fixed `WaitForSecondsRealtime` waits.
+- Flaky PlayMode tests in `PrototypeMotionTests`. The remaining cases (`Cancel_Restore`, `Complete`, `TakeOver`, `CompleteAndCancelRestore` with a designer transition, `OneTargetObjectForTwoRuns`, `ReusedTargetObject`, `ElementRemovedMidRun`, `PanelDestroyedMidRun`, `Stagger` and `PulseLoop`) are now frame-driven like `Cancel_Keep`. They poll frames for the observable motion state with a realtime cap and report Inconclusive instead of failing when a slow Editor never shows it. This replaces the fixed `WaitForSecondsRealtime` waits.
 
 ## [0.14.2] - 2026-12-25
 
