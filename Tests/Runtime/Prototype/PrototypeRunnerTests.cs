@@ -298,8 +298,14 @@ namespace Cuvara.UIToolkit.Prototype.Tests
             m_Runner.StartScreen = "Timer";
             yield return Boot();
             Assert.AreEqual("Timer", shown[0], "the Timer screen is shown first");
-            yield return new WaitForSecondsRealtime(1.7f);
-            Assert.AreEqual("Menu", m_Runner.CurrentScreen, "after-delay -> navigate-to");
+            // The after-delay timer is a UI Toolkit scheduled item: it runs in the panel update of a later frame, after its due time.
+            // A fixed WaitForSecondsRealtime resumes in the coroutine phase and can beat that update on a slow frame, so wait for the navigation.
+            const float deadline = 10f;
+            while (m_Runner.CurrentScreen != "Menu" && Time.realtimeSinceStartup - begun < deadline)
+                yield return null;
+            Assert.AreEqual("Menu", m_Runner.CurrentScreen,
+                "after-delay -> navigate-to: no navigation within the " + deadline + " s deadline (elapsed " +
+                (Time.realtimeSinceStartup - begun) + " s, shown: " + string.Join(", ", shown) + ")");
             CollectionAssert.AreEqual(new[] { "Timer", "Menu" }, shown);
             Assert.GreaterOrEqual(menuAfter, 1.15f, "not before its 1200 ms delay");
         }

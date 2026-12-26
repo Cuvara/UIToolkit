@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Test `PrototypeRunnerTests.AfterDelayTriggerFiresOnItsOwn` no longer flakes on slow CI renderers. It waited a fixed 1.7 s and then asserted the navigation, but the after-delay trigger is a UI Toolkit scheduled item that runs in a later frame's panel update, so a slow frame could resume the test first. It now waits for the Menu screen with a 10 s real-time deadline and fails with a clear message when the trigger never fires. No runtime change.
+
 ## [0.14.3] - 2026-12-26
 
 Patch release: tests only. No runtime API or behaviour change.
